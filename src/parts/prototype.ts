@@ -39,6 +39,23 @@ const collectSubtree = (node: DOMNode, output: DOMNode[]) => {
 };
 
 /**
+ * Removes a node and all of its element descendants from the document's flat
+ * registry. Text/comment nodes are never registered, so they are ignored.
+ * @param child The removed node
+ * @param ownerDocument The root node whose registry should be cleaned up
+ */
+const deregisterSubtree = (child: ChildNode, ownerDocument?: RootNode) => {
+  if (!isTag(child) || !ownerDocument) return;
+
+  const subtree: DOMNode[] = [child];
+  collectSubtree(child, subtree);
+  for (let i = 0; i < subtree.length; i++) {
+    subtree[i].cleanup();
+    ownerDocument.deregister(subtree[i]);
+  }
+};
+
+/**
  * Generates text string from node's children textContent.
  * @param node The node whose children to stringify
  * @returns textContent string
@@ -48,11 +65,19 @@ const textContent = (node: ChildNode): string => {
   const { childNodes, nodeName } = node;
   if (nodeName === "BR") return "\n";
   if (!childNodes.length) return "";
-  const hasTagChild = childNodes.some(isTag);
 
-  return childNodes
-    .map((n) => (isTag(n) ? textContent(n) : n.nodeValue))
-    .join(hasTagChild ? "\n" : "");
+  let output = "";
+  let hasTagChild = false;
+  for (let i = 0; i < childNodes.length; i++) {
+    const child = childNodes[i];
+    if (isTag(child)) hasTagChild = true;
+  }
+  for (let i = 0; i < childNodes.length; i++) {
+    const child = childNodes[i];
+    if (i > 0 && hasTagChild) output += "\n";
+    output += isTag(child) ? textContent(child) : child.nodeValue;
+  }
+  return output;
 };
 
 /**
@@ -62,15 +87,28 @@ const textContent = (node: ChildNode): string => {
  * @returns innerHTML string
  */
 const innerHTML = (node: DOMNode, depth = 0): string => {
-  const { childNodes: childContents } = node;
-  // Remove comments
-  const childNodes = childContents.filter((c) => c.nodeName !== "#comment");
-  if (!childNodes.length) return "";
-  const childIsText = childNodes.length === 1 && !isTag(childNodes[0]);
+  const { childNodes } = node;
+  let visibleCount = 0;
+  let firstVisibleIsTag = false;
+  for (let i = 0; i < childNodes.length; i++) {
+    const child = childNodes[i];
+    if (child.nodeName !== "#comment") {
+      if (visibleCount === 0) firstVisibleIsTag = isTag(child);
+      visibleCount++;
+    }
+  }
+  if (!visibleCount) return "";
+
+  const childIsText = visibleCount === 1 && !firstVisibleIsTag;
   const space = depth && !childIsText ? "  ".repeat(depth) : "";
-  return childNodes
-    .map((n) => (isTag(n) ? outerHTML(n, depth) : space + n.nodeValue))
-    .join("\n");
+  const parts: string[] = [];
+  for (let i = 0; i < childNodes.length; i++) {
+    const child = childNodes[i];
+    if (child.nodeName !== "#comment") {
+      parts.push(isTag(child) ? outerHTML(child, depth) : space + child.nodeValue);
+    }
+  }
+  return parts.join("\n");
 };
 
 /**
@@ -80,20 +118,26 @@ const innerHTML = (node: DOMNode, depth = 0): string => {
  * @returns outerHTML string
  */
 const outerHTML = (node: DOMNode, depth = 0): string => {
-  const { attributes, tagName, childNodes: childContents } = node;
-  const childNodes = childContents.filter((c) => c.nodeName !== "#comment");
+  const { attributes, tagName, childNodes } = node;
+  let visibleCount = 0;
+  let firstVisibleIsTag = false;
+  for (let i = 0; i < childNodes.length; i++) {
+    const child = childNodes[i];
+    if (child.nodeName !== "#comment") {
+      if (visibleCount === 0) firstVisibleIsTag = isTag(child);
+      visibleCount++;
+    }
+  }
+
   const space = depth ? "  ".repeat(depth) : "";
-  const hasChildren = childNodes.length > 0;
-  const childIsText = childNodes.length === 1 && !isTag(childNodes[0]);
-  const hasAttributes = attributes.size > 0;
+  const hasChildren = visibleCount > 0;
+  const childIsText = visibleCount === 1 && !firstVisibleIsTag;
   const isSelfClosing = selfClosingTags.has(tagName);
 
-  const attrStr = hasAttributes
-    ? " " +
-      Array.from(attributes)
-        .map(([key, val]) => `${key}="${trim(val)}"`)
-        .join(" ")
-    : "";
+  let attrStr = "";
+  for (const [key, val] of attributes) {
+    attrStr += ` ${key}="${trim(val)}"`;
+  }
 
   let output = `${space}<${tagName}${attrStr}${isSelfClosing ? " /" : ""}>`;
   output += !childIsText && hasChildren ? "\n" : "";
@@ -121,11 +165,7 @@ export function createBasicNode<T extends "#text" | "#comment">(
   } as TextNode | CommentNode;
 }
 
-function setupChildNode(
-  child: ChildNode,
-  parent: DOMNode | RootNode,
-  ownerDocument?: RootNode,
-) {
+function setupChildNode(child: ChildNode, parent: DOMNode | RootNode, ownerDocument?: RootNode) {
   defineProperties(child, {
     textContent: {
       enumerable: false,
@@ -163,15 +203,11 @@ function setupChildNode(
   child.before = (...nodes: ChildNodeList) => {
     const validNodes = nodes.map(convertToNode).filter(isNode);
     const index = parent.childNodes.indexOf(child);
-    // istanbul ignore else @preserve
     if (index > -1) {
       parent.childNodes.splice(index, 0, ...validNodes);
       validNodes.forEach((n, i) => {
-        // istanbul ignore else @preserve
         if (isTag(n)) {
-          const childIndex = (parent as DOMNode).children.indexOf(
-            child as DOMNode,
-          );
+          const childIndex = (parent as DOMNode).children.indexOf(child as DOMNode);
           (parent as DOMNode).children.splice(childIndex + i, 0, n);
           ownerDocument?.register(n);
         }
@@ -183,15 +219,11 @@ function setupChildNode(
   child.after = (...nodes: ChildNodeList) => {
     const validNodes = nodes.map(convertToNode).filter(isNode);
     const index = parent.childNodes.indexOf(child);
-    // istanbul ignore else @preserve
     if (index > -1) {
       parent.childNodes.splice(index + 1, 0, ...validNodes);
       validNodes.forEach((n: ChildNode, i: number) => {
-        // istanbul ignore else @preserve
         if (isTag(n)) {
-          const childIndex = (parent as DOMNode).children.indexOf(
-            child as DOMNode,
-          );
+          const childIndex = (parent as DOMNode).children.indexOf(child as DOMNode);
           (parent as DOMNode).children.splice(childIndex + 1 + i, 0, n);
           ownerDocument?.register(n);
         }
@@ -220,7 +252,7 @@ export function createNode(
   const CHILDREN: ChildElementList = [];
   const CHILDNODES: ChildNodeList = [];
   const nodeIsRoot = nodeName === "#document";
-  const ownerDocument = this ?? undefined;
+  const ownerDocument = this && this.nodeName === "#document" ? this : undefined;
 
   const node = {
     nodeName,
@@ -243,7 +275,6 @@ export function createNode(
       }
     },
     cleanup: () => {
-      ALL.length = 0;
       CHILDREN.length = 0;
       CHILDNODES.length = 0;
     },
@@ -251,9 +282,7 @@ export function createNode(
     // Root document methods
     ...(nodeName === "#document" && {
       createElement(
-        tagName:
-          & string
-          & (keyof HTMLElementTagNameMap | keyof SVGElementTagNameMap),
+        tagName: keyof HTMLElementTagNameMap | keyof SVGElementTagNameMap,
         first?: NodeLikeAttributes | MaybeChildNode,
         ...rest: MaybeChildNode[]
       ) {
@@ -261,9 +290,7 @@ export function createNode(
       },
       createElementNS(
         _ns: string,
-        tagName:
-          & string
-          & (keyof SVGElementTagNameMap & keyof HTMLElementTagNameMap),
+        tagName: keyof SVGElementTagNameMap & keyof HTMLElementTagNameMap,
         first?: NodeLikeAttributes | MaybeChildNode,
         ...rest: MaybeChildNode[]
       ) {
@@ -276,9 +303,7 @@ export function createNode(
         return createBasicNode("#text", content);
       },
       getElementById(id: string) {
-        const all: DOMNode[] = [];
-        collectSubtree(node as unknown as DOMNode, all);
-        return all.find((n) => n.attributes.get("id") === id) ?? null;
+        return ALL.find((n) => n.attributes.get("id") === id) ?? null;
       },
     }),
 
@@ -291,9 +316,7 @@ export function createNode(
     // Shared methods
     contains: (childNode: DOMNode) => {
       if (!childNode || !isTag(childNode)) {
-        throw new Error(
-          "DomError: the childNode parameter must be a valid DOMNode",
-        );
+        throw new Error("DomError: the childNode parameter must be a valid DOMNode");
       }
       if ((node as DOMNode | RootNode).children.includes(childNode)) {
         return true;
@@ -310,54 +333,67 @@ export function createNode(
     },
     removeChild(childNode: ChildNode) {
       if (!childNode || !isNode(childNode)) {
-        throw new Error(
-          "DomError: the childNode parameter must be a valid ChildNode",
-        );
+        throw new Error("DomError: the childNode parameter must be a valid ChildNode");
       }
 
-      const indexOf = (arr: ChildNode[]) => arr.indexOf(childNode);
-      /* istanbul ignore else @preserve */
       if (isTag(childNode)) {
-        const idx1 = indexOf(ALL);
-        const idx2 = indexOf(CHILDREN);
-        /* istanbul ignore else @preserve */
-        if (idx1 > -1) ALL.splice(idx1, 1);
-        /* istanbul ignore else @preserve */
-        if (idx2 > -1) CHILDREN.splice(idx2, 1);
-        childNode.cleanup();
-
-        ownerDocument?.deregister(childNode);
+        const idx = CHILDREN.indexOf(childNode);
+        if (idx > -1) CHILDREN.splice(idx, 1);
+        deregisterSubtree(childNode, nodeIsRoot ? (node as unknown as RootNode) : ownerDocument);
       }
 
-      const idx3 = indexOf(CHILDNODES);
-      /* istanbul ignore else @preserve */
-      if (idx3 > -1) CHILDNODES.splice(idx3, 1);
+      const idx = CHILDNODES.indexOf(childNode);
+      if (idx > -1) CHILDNODES.splice(idx, 1);
     },
     replaceChildren: (...newChildren: DOMNode[]) => {
-      // clone this array to work
-      CHILDNODES.slice(0).forEach((child) => node.removeChild(child));
+      const registry = nodeIsRoot ? (node as unknown as RootNode) : ownerDocument;
+      for (let i = 0; i < CHILDNODES.length; i++) {
+        deregisterSubtree(CHILDNODES[i], registry);
+      }
+      CHILDNODES.length = 0;
+      CHILDREN.length = 0;
       node.append(...newChildren);
     },
     querySelector(selector: string) {
-      const all: DOMNode[] = [];
-      collectSubtree(node as unknown as DOMNode, all);
+      const all = nodeIsRoot
+        ? ALL
+        : (() => {
+            const a: DOMNode[] = [];
+            collectSubtree(node as unknown as DOMNode, a);
+            return a;
+          })();
       return all.find((n) => n.matches(selector)) ?? null;
     },
     querySelectorAll(selector: string) {
-      const all: DOMNode[] = [];
-      collectSubtree(node as unknown as DOMNode, all);
+      const all = nodeIsRoot
+        ? ALL
+        : (() => {
+            const a: DOMNode[] = [];
+            collectSubtree(node as unknown as DOMNode, a);
+            return a;
+          })();
       return all.filter((n) => n.matches(selector));
     },
     getElementsByTagName(tagName: string) {
-      const all: DOMNode[] = [];
-      collectSubtree(node as unknown as DOMNode, all);
+      const all = nodeIsRoot
+        ? ALL
+        : (() => {
+            const a: DOMNode[] = [];
+            collectSubtree(node as unknown as DOMNode, a);
+            return a;
+          })();
       if (tagName === "*") return all;
       const queryUpper = toUpperCase(tagName);
       return all.filter((n) => n.nodeName === queryUpper);
     },
     getElementsByClassName(className: string) {
-      const all: DOMNode[] = [];
-      collectSubtree(node as unknown as DOMNode, all);
+      const all = nodeIsRoot
+        ? ALL
+        : (() => {
+            const a: DOMNode[] = [];
+            collectSubtree(node as unknown as DOMNode, a);
+            return a;
+          })();
       const q = " " + className + " ";
       return all.filter((n) => {
         const classAttr = n.attributes.get("class");
@@ -383,34 +419,24 @@ export function createNode(
     defineProperties(node, {
       all: {
         enumerable: true,
-        get: () => {
-          const all: DOMNode[] = [];
-          collectSubtree(node as unknown as DOMNode, all);
-          return all;
-        },
+        get: () => ALL,
       },
       documentElement: {
         enumerable: true,
-        get: () => {
-          const all: DOMNode[] = [];
-          collectSubtree(node as unknown as DOMNode, all);
-          return all.find((n) => n.nodeName === "HTML");
-        },
+        get: () => CHILDREN.find((n) => n.nodeName === "HTML"),
       },
       head: {
         enumerable: true,
         get: () => {
-          const all: DOMNode[] = [];
-          collectSubtree(node as unknown as DOMNode, all);
-          return all.find((n) => n.nodeName === "HEAD");
+          const doc = CHILDREN.find((n) => n.nodeName === "HTML");
+          return doc?.children.find((n) => n.nodeName === "HEAD");
         },
       },
       body: {
         enumerable: true,
         get: () => {
-          const all: DOMNode[] = [];
-          collectSubtree(node as unknown as DOMNode, all);
-          return all.find((n) => n.nodeName === "BODY");
+          const doc = CHILDREN.find((n) => n.nodeName === "HTML");
+          return doc?.children.find((n) => n.nodeName === "BODY");
         },
       },
       register: {
@@ -423,7 +449,6 @@ export function createNode(
         enumerable: false,
         value: (child: DOMNode) => {
           const idx = ALL.indexOf(child);
-          /* istanbul ignore else @preserve */
           if (idx > -1) ALL.splice(idx, 1);
         },
       },
@@ -471,7 +496,7 @@ const convertToNode = (n: string | number | ChildNode) => {
  */
 export function createElement(
   this: RootNode,
-  tagName: string & TagNames,
+  tagName: TagNames,
   first?: NodeLikeAttributes | MaybeChildNode,
   ...args: MaybeChildNode[]
 ): DOMNode {
@@ -479,7 +504,6 @@ export function createElement(
   let attributes = new Map<string, string>();
 
   // Handle first argument
-  /* istanbul ignore else @preserve */
   if (first) {
     if (isObj(first) && !isNode(first)) {
       // Convert attributes object to Map
@@ -493,11 +517,7 @@ export function createElement(
   const nodes = args.map(convertToNode).filter(isNode);
   childNodes.push(...nodes);
 
-  const node = createNode.call(
-    this,
-    toUpperCase(tagName),
-    ...childNodes,
-  ) as DOMNode;
+  const node = createNode.call(this, toUpperCase(tagName), ...childNodes) as DOMNode;
 
   const charset = attributes.get("charset");
   if (tagName === "meta" && charset) {
@@ -531,10 +551,8 @@ export function createElement(
   node.removeAttribute = (attrName: string) => {
     attributes.delete(attrName);
   };
-  node.hasAttributeNS = (_namespace: string, attrName: string) =>
-    attributes.has(attrName);
-  node.getAttributeNS = (_namespace: string, attrName: string) =>
-    attributes.get(attrName) ?? null;
+  node.hasAttributeNS = (_namespace: string, attrName: string) => attributes.has(attrName);
+  node.getAttributeNS = (_namespace: string, attrName: string) => attributes.get(attrName) ?? null;
   node.setAttributeNS = (_namespace: string, attrName, attrValue: string) => {
     attributes.set(attrName, attrValue);
   };
@@ -563,5 +581,4 @@ export function createElement(
  *
  * @returns a new root node
  */
-export const createDocument = () =>
-  createNode.call(null, "#document") as RootNode;
+export const createDocument = () => createNode.call(null, "#document") as RootNode;

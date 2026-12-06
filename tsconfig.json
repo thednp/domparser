@@ -1,11 +1,7 @@
 {
   // https://janessagarrow.com/blog/typescript-and-esbuild/
   "compilerOptions": {
-    "lib": [
-      "DOM",
-      "ESNext",
-      "DOM.Iterable"
-    ],
+    "lib": ["DOM", "ESNext", "DOM.Iterable"],
     //  "rootDir": "./src",
     //  "baseUrl": "./",
     "module": "esnext",
@@ -30,12 +26,6 @@
     //  "noEmit": true,
     "checkJs": true
   },
-  "include": [
-    "src/*"
-  ],
-  "exclude": [
-    "node_modules",
-    "experiments",
-    "coverage"
-  ]
+  "include": ["src/*"],
+  "exclude": ["node_modules", "experiments", "coverage"]
 }

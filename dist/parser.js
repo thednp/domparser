@@ -1,11 +1,5 @@
-/*!
-* @thednp/domparser ESM v0.2.0
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
-
-import { _ as toLowerCase, h as selfClosingTags, l as getBaseAttributes, v as toUpperCase, y as tokenize } from "./util-C75ih6Lc.js";
-//#region src/parts/parser.ts
+import { _ as toLowerCase, h as selfClosingTags, l as getBaseAttributes, v as toUpperCase, y as tokenize } from "./util-a3-hjwcF.js";
+// src/parts/parser.ts
 /**
 * **Parser**
 *
@@ -63,7 +57,7 @@ function Parser() {
 					children: []
 				};
 				currentParent.children.push(node);
-				!isSelfClosing && stack.push(node);
+				if (!isSelfClosing) stack.push(node);
 			} else if (!isSelfClosing && stack.length > 1) stack.pop();
 		}
 		return {
@@ -73,7 +67,6 @@ function Parser() {
 		};
 	} };
 }
-//#endregion
 export { Parser };
 
 //# sourceMappingURL=parser.js.map

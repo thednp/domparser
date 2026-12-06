@@ -1,11 +1,4 @@
-/*!
-* @thednp/domparser CJS v0.2.0
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
-
-import { E as TextNode, h as MaybeChildNode, i as ChildNodeList, o as CommentNode, s as DOMNode, v as NodeLikeAttributes, w as TagNames, x as RootNode } from "./types-BKepT8m1.cjs";
-//#region src/parts/prototype.d.ts
+import { E as TextNode, h as MaybeChildNode, i as ChildNodeList, o as CommentNode, s as DOMNode, v as NodeLikeAttributes, w as TagNames, x as RootNode } from "./types-Dbn-IMY5.cjs";
 /**
  * Creates a basic text or comment node.
  * @param nodeName The node name ("#text" or "#comment").
@@ -32,12 +25,10 @@ export declare function createNode(this: RootNode | null, nodeName: string, ...c
  * @param args Additional child nodes
  * @returns New element node
  */
-export declare function createElement(this: RootNode, tagName: string & TagNames, first?: NodeLikeAttributes | MaybeChildNode, ...args: MaybeChildNode[]): DOMNode;
+export declare function createElement(this: RootNode, tagName: TagNames, first?: NodeLikeAttributes | MaybeChildNode, ...args: MaybeChildNode[]): DOMNode;
 /**
  * Creates a new `Document` like root node.
  *
  * @returns a new root node
  */
 export declare const createDocument: () => RootNode;
-//#endregion
-//# sourceMappingURL=dom.d.cts.map

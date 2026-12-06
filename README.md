@@ -1,8 +1,8 @@
 ## DomParser
-[![Coverage Status](https://coveralls.io/repos/github/thednp/domparser/badge.svg)](https://coveralls.io/github/thednp/domparser) 
+
+[![Coverage Status](https://coveralls.io/repos/github/thednp/domparser/badge.svg)](https://coveralls.io/github/thednp/domparser)
 [![NPM Version](https://img.shields.io/npm/v/@thednp/domparser.svg)](https://www.npmjs.com/package/@thednp/domparser)
 [![ci](https://github.com/thednp/domparser/actions/workflows/ci.yml/badge.svg)](https://github.com/thednp/domparser/actions/workflows/ci.yml)
-
 
 A TypeScript-based [HTML parser](https://developer.mozilla.org/en-US/docs/Web/API/DOMParser) available in two versions: a lightweight **Parser** focused on speed and memory efficiency (using 64kB chunks), and a feature-rich **DomParser** that provides a DOM-like API with additional capabilities like tag validation.
 
@@ -10,61 +10,87 @@ At just ~1.5kB gzipped, the core parser is perfect for both server and client-si
 
 While not a direct replacement for the browser's native DOMParser, its modular architecture makes it versatile for various use cases. The library also includes a powerful DOM creation API that improves upon the native `Document` interface, offering a more intuitive and efficient way to build DOM trees programmatically.
 
-Unlike alternatives such as [jsdom](https://github.com/jsdom/jsdom) or [cheerio](https://cheerio.js.org) that attempt to replicate the entire DOM specification, this library focuses on essential DOM features, resulting in significantly better performance and memory efficiency. In the [benchmark.ts](https://github.com/thednp/domparser/blob/master/demo/benchmark.ts) file we're comparing **Parser** and **DomParser** against **jsdom**, here are some results:
+Unlike alternatives such as [jsdom](https://github.com/jsdom/jsdom) or [cheerio](https://cheerio.js.org) that attempt to replicate the entire DOM specification, this library focuses on essential DOM features, resulting in significantly better performance and memory efficiency. In the [compare-parse.bench.ts](https://github.com/thednp/domparser/blob/master/bench/compare-parse.bench.ts) file we're comparing **Parser** and **DomParser** against **jsdom**, here are some results:
+
+<!-- jsdom-benchmark:parse:start -->
 
 ### Parsing Benchmarks
+
 ```
-HTML Parsing Performance (5 runs average) (HTML 2551 characters)
+HTML Parsing Performance (5 runs average) (HTML 2132 characters)
 
-Parser     █ 1ms
-DomParser  ██ 2ms
-jsdom      █████████████████████████████████████████████ 54ms
+Parser    ██ 0.29ms
+DomParser ████ 0.69ms
+jsdom     ██████████████████████████████████████████████████ 7.73ms
 
-0ms                    25ms                    50ms
+0ms                      3.86ms                   7.73ms
 
-Generated on 2025-05-23 10:24:00 UTC
+Generated on 2026-12-06 19:34:17 UTC
 ```
+
+<!-- jsdom-benchmark:parse:end -->
+
+<!-- jsdom-benchmark:query:start -->
 
 ### Query Benchmarks
+
 ```
 Query Performance (5 runs average) (query 13 paragraphs)
 
-DomParser  ████ 1ms
-jsdom      ████████████████████████ 6ms
+DomParser ███████████ 0.01ms
+jsdom     ██████████████████████████████████████████████████ 0.04ms
 
-0ms                3ms                6ms
+0ms                      0.02ms                   0.04ms
 
-Generated on 2025-02-21 10:43:00 UTC
+Generated on 2026-12-06 19:34:17 UTC
 ```
-> ℹ️ **Note**: _these results come from a desktop PC with NodeJS v23.5.0, your results may vary._
 
+<!-- jsdom-benchmark:query:end -->
+
+> ℹ️ **Note**: _these results come from NodeJS v26.14.0, your results may vary._
+
+```bash
+pnpm bench:compare    # compare Parser/DomParser against jsdom
+```
+
+### Performance: 0.1.x → 0.2
+
+Compared to the latest `v0.1.x` release, the `0.2` parser is faster on parse throughput, substantially faster on selector queries, faster at serialization, and slightly lighter on heap usage across medium/large fixtures.
+
+Full benchmark tables, fixtures, methodology, and exact numbers live in [`bench/README.md`](./bench/README.md).
+
+```bash
+pnpm build
+pnpm bench
+```
 
 ### Features
-* **Minimal Size with Maximum Flexibility** (~1.5kB core parser, ~4.1kB parser with DOM API, ~2.6kB DOM API)
-* **Modern Tree-Shaking Friendly Architecture** (both versions packaged in separate bundles)
-* **Isomorphic by Design** (Works in Node.js, Deno, Bun, browsers; No DOM dependencies)
-* **High Performance** (Sub-millisecond parsing for typical HTML templates; very fast `match` based queries)
-* **TypeScript Support** (First-class TypeScript support with full types).
-* **Tested with Vitest** (full 100% code coverage).
 
+- **Minimal Size with Maximum Flexibility** (~1.5kB core parser, ~4.1kB parser with DOM API, ~2.6kB DOM API)
+- **Modern Tree-Shaking Friendly Architecture** (both versions packaged in separate bundles)
+- **Isomorphic by Design** (Works in Node.js, Deno, Bun, browsers; No DOM dependencies)
+- **High Performance** (Sub-millisecond parsing for typical HTML templates; very fast `match` based queries)
+- **TypeScript Support** (First-class TypeScript support with full types).
+- **Tested with Vitest** (full 100% code coverage).
 
 ### Main Components
-* **Parser** - the core parser which creates a basic DOM tree very fast and very memory efficient;
-* **DomParser** - everything the basic **Parser** comes with, but also allows you to generate a DOM tree that can be manipulated and queried; it can even validate open and closing tags;
-* **DOM** - a separate module that allows you to create a `Document` like object with similar API.
 
+- **Parser** - the core parser which creates a basic DOM tree very fast and very memory efficient;
+- **DomParser** - everything the basic **Parser** comes with, but also allows you to generate a DOM tree that can be manipulated and queried; it can even validate open and closing tags;
+- **DOM** - a separate module that allows you to create a `Document` like object with similar API.
 
 ## Which apps can use it
-* plugins that transform SVG files/markup to components for UI frameworks like [React](https://github.com/thednp/vite-react-svg), [Solid](https://github.com/thednp/vite-solid-svg), [VanJS](https://github.com/thednp/vite-vanjs-svg);
-* plugins that manage a website's metadata;
-* plugins that implement unit testing in a virtual/isolated environment;
-* apps that perform web research and/or web-scrapping;
-* apps that support server side rendering (SSR);
-* apps that require HTML markup validation;
-* generally all apps that rely on a very fast runtime.
 
+- plugins that transform SVG files/markup to components for UI frameworks like [React](https://github.com/thednp/vite-react-svg), [Solid](https://github.com/thednp/vite-solid-svg), [VanJS](https://github.com/thednp/vite-vanjs-svg);
+- plugins that manage a website's metadata;
+- plugins that implement unit testing in a virtual/isolated environment;
+- apps that perform web research and/or web-scrapping;
+- apps that support server side rendering (SSR);
+- apps that require HTML markup validation;
+- generally all apps that rely on a very fast runtime.
 
 ## Installation
+
 ```bash
 npm install @thednp/domparser
 ```
@@ -74,13 +100,12 @@ pnpm add @thednp/domparser
 ```
 
 ```bash
-deno add npm:@thednp/domparser
-```
-
-```bash
 bun add @thednp/domparser
 ```
 
+```bash
+vp add @thednp/domparser
+```
 
 ## Parser Basic Usage
 
@@ -94,40 +119,42 @@ Let's take a sample HTML source for this example. We want to showcase all the ca
 ```html
 <!doctype html>
 <html>
-    <head>
-        <meta charset="UTF-8">
-        <title>Example</title>
-    </head>
-    <body>
-        <h1>Hello World!</h1>
-        <p class="example" aria-hidden="true">This is an example.</p>
-        <custom-element />
-        <!-- some comment -->
-         <![CDATA[
+  <head>
+    <meta charset="UTF-8" />
+    <title>Example</title>
+  </head>
+  <body>
+    <h1>Hello World!</h1>
+    <p class="example" aria-hidden="true">This is an example.</p>
+    <custom-element />
+    <!-- some comment -->
+    <![CDATA[
           /*
             This content is treated as a #text node and
             could contain unescaped chars like < or &
           */
         ]]>
-        Some text node.
-        <Counter count="0" />
-    </body>
+    Some text node.
+    <Counter count="0" />
+  </body>
 </html>
 ```
 
 > ℹ️ **Notes**
-> * the `<!doctype html>` tag will not be included in the resulting DOM tree, but **DomParser** will add it to the `root.doctype` property;
-> * the `charset` value of the `<meta>` tag will also be added to the `root.charset` property;
-> * if attributes of a node aren't valid (missing opening or closing quotes), they are completely removed, this is to prevent crashes or invalid tree structure;
-> * both comment and CDATA nodes are registered as `#comment` nodes. 
-</details>
+>
+> - the `<!doctype html>` tag will not be included in the resulting DOM tree, but **DomParser** will add it to the `root.doctype` property;
+> - the `charset` value of the `<meta>` tag will also be added to the `root.charset` property;
+> - if attributes of a node aren't valid (missing opening or closing quotes), they are completely removed, this is to prevent crashes or invalid tree structure;
+> - both comment and CDATA nodes are registered as `#comment` nodes.
 
+</details>
 
 ### Initialize Parser
 
 First let's import and initialize the **Parser** and designate the source to be parsed:
+
 ```ts
-import { Parser } from '@thednp/domparser';
+import { Parser } from "@thednp/domparser";
 
 // initialize
 const parser = Parser();
@@ -140,17 +167,17 @@ const html = (await fs.readFile("/path-to/index.html", "utf-8")).trim();
 */
 ```
 
-Next let's parse the source: 
+Next let's parse the source:
 
 ```ts
 // parse the source
-const { components, tags, root } =  parser.parseFromString(html);
+const { components, tags, root } = parser.parseFromString(html);
 ```
-
 
 ### Parse Results - tags and components
 
-First let's talk about the `components`. All tags with a special pattern will be added to the components results: 
+First let's talk about the `components`. All tags with a special pattern will be added to the components results:
+
 ```ts
 // list all components
 console.log(components);
@@ -167,15 +194,17 @@ console.log(components);
 ```
 
 Next let's talk about the `tags`. Basically all valid elements found in the given HTML markup, in order of appearence:
+
 ```ts
 // list all tags
 console.log(tags);
 // ['html',  'head', 'meta',  'title', 'body',  'h1', 'p']
 ```
 
-
 ### Parse Results - DOM tree
+
 Lastly and most importantly, we can finally talk about the real result of the parser, the DOM tree:
+
 ```ts
 // work with the root
 console.log(root);
@@ -297,18 +326,21 @@ Below we have a near complete representation of the given HTML markup, keep in m
 }
 */
 ```
+
 </details>
 
-
 ## DomParser Usage
+
 The **DomParser** returns a similar result as the basic **Parser**, however it also allows you to manipulate the DOM tree or create one similar to how `Document` API works, if no starting HTML markup is provided, you only have a basic `Document` like you can manipulate.
 
 > ℹ️ Unlike the lighter **Parser** this version _will_ distinguish nodes like `Element`, `SVGElement` from `TextNode` or `CommentNode` nodes, which means that the `children` property contains `Element` and `SVGElement` nodes while the `childNodes` property contains all types of nodes.
 
 ### Initialize DomParser
+
 First let's import and initialize **DomParser** and get to build a DOM tree from scratch:
+
 ```ts
-import { DomParser } from '@thednp/domparser';
+import { DomParser } from "@thednp/domparser";
 
 // initialize
 const doc = DomParser().parseFromString().root;
@@ -318,13 +350,12 @@ Now we can use `Document` like methods to create a DOM tree structure:
 
 ```ts
 const html = doc.createElement(
-  "html",                           // tagName
-  { class: "html-class" },          // attributes
-  doc.createElement("head"),        // childNodes
+  "html", // tagName
+  { class: "html-class" }, // attributes
+  doc.createElement("head"), // childNodes
   // ...other child nodes
 );
 ```
-
 
 ### DomParser - Selector Engine
 
@@ -332,8 +363,9 @@ The API allows you to perform various queries: `getElementById` (exclusive to th
 
 ```ts
 // exclusive to the root node
-console.log(doc.getElementById('my-id'));
+console.log(doc.getElementById("my-id"));
 ```
+
 Check below for more examples.
 
 <details>
@@ -345,21 +377,21 @@ import { DomParser } from "@thednp/domparser/dom-parser";
 const { root: doc } = DomParser().parseFromString();
 
 // exclusive to the root node
-console.log(doc.getElementById('my-id'));
+console.log(doc.getElementById("my-id"));
 // returns node with id="my-id" or null otherwise
 
-console.log(doc.getElementsByTagName('*'));
+console.log(doc.getElementsByTagName("*"));
 // returns nodes with all tag names
 
-console.log(doc.getElementsByTagName('head'));
+console.log(doc.getElementsByTagName("head"));
 // returns an array with only <head> node in this case
 
-console.log(doc.getElementsByClassName('html-head'));
+console.log(doc.getElementsByClassName("html-head"));
 // returns an array with only <head> node in this case
 
-console.log(doc.body.querySelectorAll('h1, p'));
+console.log(doc.body.querySelectorAll("h1, p"));
 // handles multiple selectors and returns all Heading1 and Paragraphs
-// found in the children of the body 
+// found in the children of the body
 
 // parent-child relationship
 console.log(doc.body.contains(svg));
@@ -371,9 +403,10 @@ console.log(doc.head.contains(svg));
 console.log(svg.closest("#my-body"));
 // returns the `body` object
 ```
-> ℹ️ **Note** - direct-child selectors and other pseudo-selectors are not supported.
-</details>
 
+> ℹ️ **Note** - direct-child selectors and other pseudo-selectors are not supported.
+
+</details>
 
 ### DomParser - Create DOM from HTML
 
@@ -382,8 +415,9 @@ console.log(svg.closest("#my-body"));
 ```ts
 import { DomParser } from "@thednp/domparser/dom-parser";
 
-const doc = DomParser({ filterTags: ["script"] })
-  .parseFromString(`<html><script src="some-url"></script></html>`).root;
+const doc = DomParser({ filterTags: ["script"] }).parseFromString(
+  `<html><script src="some-url"></script></html>`,
+).root;
 ```
 
 Check below a more detailed example:
@@ -405,18 +439,47 @@ const parserOptions = {
 
   // Common dangerous tags that could lead to XSS attacks
   filterTags: [
-    "script", "style", "iframe", "object", "embed", "base", "form",
-    "input", "button", "textarea", "select", "option"
+    "script",
+    "style",
+    "iframe",
+    "object",
+    "embed",
+    "base",
+    "form",
+    "input",
+    "button",
+    "textarea",
+    "select",
+    "option",
   ],
 
   // Unsafe attributes that could lead to XSS attacks
   filterAttrs: [
-    "onerror", "onload", "onunload", "onclick", "ondblclick", "onmousedown",
-    "onmouseup", "onmouseover", "onmousemove", "onmouseout", "onkeydown",
-    "onkeypress", "onkeyup", "onchange", "onsubmit", "onreset", "onselect",
-    "onblur", "onfocus", "formaction", "href", "xlink:href", "action"
-  ]
-}
+    "onerror",
+    "onload",
+    "onunload",
+    "onclick",
+    "ondblclick",
+    "onmousedown",
+    "onmouseup",
+    "onmouseover",
+    "onmousemove",
+    "onmouseout",
+    "onkeydown",
+    "onkeypress",
+    "onkeyup",
+    "onchange",
+    "onsubmit",
+    "onreset",
+    "onselect",
+    "onblur",
+    "onfocus",
+    "formaction",
+    "href",
+    "xlink:href",
+    "action",
+  ],
+};
 
 const { root: doc } = DomParser(parserOptions).parseFromString(
   "<!doctype html><html><body>This is a basic body</body></html>",
@@ -425,34 +488,39 @@ const { root: doc } = DomParser(parserOptions).parseFromString(
 // > all configured tags and attributes will be removed
 // from the resulted parseResult.root object tree.
 ```
+
 </details>
 
-
 ### Some caveats
-* Methods like `createElement`, `getElementById`, etc., are designed to be called on the root node instance (`doc.createElement(...)`) and rely on `this` being bound to the root node object. Destructuring (e.g., `const { createElement } = DomParser.parseFromString()`) will detach these methods from their intended `this` context and cause errors; a workaround would be `createElement.call(yourRootNode, ...arguments)` but that would be detrimental to the readability of the code.
-* If you call `DomParser` with an invalid HTML parameter or invalid parser options, it will throw a specific error.
+
+- Methods like `createElement`, `getElementById`, etc., are designed to be called on the root node instance (`doc.createElement(...)`) and rely on `this` being bound to the root node object. Destructuring (e.g., `const { createElement } = DomParser.parseFromString()`) will detach these methods from their intended `this` context and cause errors; a workaround would be `createElement.call(yourRootNode, ...arguments)` but that would be detrimental to the readability of the code.
+- If you call `DomParser` with an invalid HTML parameter or invalid parser options, it will throw a specific error.
 
 Examples:
+
 ```ts
 DomParser("invalid");
 // > DomParserError: 1st parameter is not an object
 
 DomParser.parserFromString({});
-// > DomParserError: 1st parameter is not a string 
+// > DomParserError: 1st parameter is not a string
 ```
 
-
-## API Reference 
+## API Reference
 
 ### Document API
+
 When you create a new **DomParser** instance, you immediately get access to a [Document-like API](https://developer.mozilla.org/en-US/docs/Web/API/Document), but only the essentials. On that note, you are provided with methods to create and remove nodes, check if nodes are added to the DOM tree, or apply queries.
 
 #### Document - Create Root Node
+
 Currently there are 2 methods to create a `Document` like root node:
-* by invoking `DomParser(options).parseFromString("with starting html markup")` or with no arguments at all;
-* by invoking `createDocument()`.
+
+- by invoking `DomParser(options).parseFromString("with starting html markup")` or with no arguments at all;
+- by invoking `createDocument()`.
 
 Example with first method:
+
 ```ts
 import { DomParser } from "@thednp/domparser/dom-parser";
 
@@ -461,6 +529,7 @@ const doc = DomParser.parseFromString().root;
 ```
 
 Example with second method:
+
 ```ts
 import { createDocument } from "@thednp/domparser/dom";
 
@@ -473,6 +542,7 @@ const doc = createDocument();
 The root node exposes all known `Document` like methods for creating new nodes, specifically `createElement`, `createElementNS`, `createComment` and `createTextNode` however the `<!doctype html>` node is not supported.
 
 In most cases you'll be using something like this:
+
 ```ts
 import { createDocument } from "@thednp/domparser/dom";
 
@@ -482,6 +552,7 @@ const doc = createDocument();
 // create an Element like node
 const html = doc.createElement("html");
 ```
+
 Check the example below for a more detailed workflow.
 
 <details>
@@ -494,7 +565,8 @@ import { createDocument } from "@thednp/domparser/dom";
 const doc = createDocument();
 
 // create `Element` like nodes
-const html = doc.createElement("html",
+const html = doc.createElement(
+  "html",
   // define an attributes object as second parameter
   // and/or define multiple child nodes as additional parameters
 );
@@ -503,8 +575,9 @@ const html = doc.createElement("html",
 // create `SVGElement` like nodes or namespace
 const svg = doc.createElementNS(
   "http://www.w3.org/2000/svg", // namespace
-  "svg",                        // tagName
-  {                             // attributes
+  "svg", // tagName
+  {
+    // attributes
     xmlns: "http://www.w3.org/2000/svg",
     viewBox: "0 0 24 24",
   },
@@ -512,6 +585,7 @@ const svg = doc.createElementNS(
 );
 // => <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
 ```
+
 </details>
 
 ---
@@ -520,8 +594,8 @@ const svg = doc.createElementNS(
 
 The API provides methods for creating text nodes and comment nodes, similar to the standard DOM:
 
-* `createTextNode(text: string)` - creates a new text node with the given text content.
-* `createComment(text: string)` - creates a new comment node with the given text content.
+- `createTextNode(text: string)` - creates a new text node with the given text content.
+- `createComment(text: string)` - creates a new comment node with the given text content.
 
 Examples:
 
@@ -574,9 +648,10 @@ import { createDocument } from "@thednp/domparser/dom";
 const doc = createDocument();
 
 // Create a new paragraph element with text and comment nodes.
-const paragraph = doc.createElement("p",
-	"This is text content.",       // Automatically creates a text node.
-	"<!-- This is a comment. -->", // Automatically creates a comment node
+const paragraph = doc.createElement(
+  "p",
+  "This is text content.", // Automatically creates a text node.
+  "<!-- This is a comment. -->", // Automatically creates a comment node
 );
 
 console.log(paragraph.childNodes);
@@ -588,11 +663,13 @@ console.log(paragraph.childNodes);
 ]
 */
 ```
+
 </details>
 
 ---
 
 #### Document - Append Child Nodes
+
 The Document API provides 2 methods to append nodes to the root node: `append`, which allows adding multiple nodes and `appendChild` which only adds a single node.
 
 <details>
@@ -606,14 +683,12 @@ const doc = createDocument();
 
 // Create a element and append new nodes to it
 const html = doc.createElement("html");
-html.append(
-  doc.createElement("head"),
-  doc.createElement("body")
-);
+html.append(doc.createElement("head"), doc.createElement("body"));
 
 // Append the new element to the root node
 doc.appendChild(html);
 ```
+
 </details>
 
 ---
@@ -634,9 +709,11 @@ import { createDocument } from "@thednp/domparser/dom";
 const doc = createDocument();
 
 // create the entire page if you like
-doc.createElement("html",            // tagName
-  { class: "html-class" },           // attributes
-  doc.createElement("head",          // childNodes
+doc.createElement(
+  "html", // tagName
+  { class: "html-class" }, // attributes
+  doc.createElement(
+    "head", // childNodes
     // the following syntax call will automatically create a `#text` node
     doc.createElement("title", "This is a title"),
     doc.createElement("meta", {
@@ -644,25 +721,27 @@ doc.createElement("html",            // tagName
       content: "Some description",
     }),
   ),
-  doc.createElement("body",
+  doc.createElement(
+    "body",
     // attributes can be optional
     doc.createElement("h1", "This is a heading"),
     doc.createElement("p", "This is a paragraph"),
   ),
 );
 ```
+
 </details>
 
 ---
-
 
 #### Document - Ancestor Relationship
 
 The API allows you to `append` nodes to the root node and later you can check if your nodes are present within the DOM tree via the `contains` method.
 
 The `append` method is important for some reasons:
-* we shouldn't be able to just splice or push into the stored objects, it needs to be consistent in keeping track of which node contains which;
-* it's the only method available to add nodes to the DOM tree, which is a recommended practice to make sure selectors and other methods or properties work properly.
+
+- we shouldn't be able to just splice or push into the stored objects, it needs to be consistent in keeping track of which node contains which;
+- it's the only method available to add nodes to the DOM tree, which is a recommended practice to make sure selectors and other methods or properties work properly.
 
 <details>
 <summary>Click to expand</summary>
@@ -683,14 +762,17 @@ doc.append(childNode);
 doc.contains(childNode);
 // this now returns `true`
 ```
+
 </details>
 
 ---
 
 #### Document - Children Relationship
+
 The API exposes `Node` like `readonly` properties to access child nodes:
-* `children` - all `Element` like nodes;
-* `childNodes` - all nodes including `#text` and `#comment` nodes.
+
+- `children` - all `Element` like nodes;
+- `childNodes` - all nodes including `#text` and `#comment` nodes.
 
 Along with these properties, the root node also provides accessors for `documentElement`, `head` and `body`, however the root node comes with an exclusive accessor for `all` which lists all existing `Element` like nodes in the DOM tree.
 
@@ -725,11 +807,13 @@ console.log(doc.documentElement);
 // similarly we would have document.head and document.body
 // if these nodes have been created and appended
 ```
+
 </details>
 
 ---
 
 #### Document - Remove / Replace Child Nodes
+
 The Node like API also allows you to remove or replace one or more child nodes via `removeChild` and `replaceChildren` methods. Check examples below for more details.
 
 <details>
@@ -742,7 +826,7 @@ import { createDocument } from "@thednp/domparser/dom";
 const doc = createDocument();
 
 // create a child node
-const html = doc.createElement('html');
+const html = doc.createElement("html");
 
 // append a child to the root node
 doc.append(html);
@@ -755,16 +839,15 @@ doc.replaceChildren();
 
 // replace children of the root node
 doc.replaceChildren(
-  doc.createElement('html',
-    doc.createElement('head'),
-    doc.createElement('body'),
-  ),
+  doc.createElement("html", doc.createElement("head"), doc.createElement("body")),
 );
 
 /* root only methods, internally used */
-const html = doc.createElement('html');
+const html = doc.createElement("html");
 ```
+
 > ℹ️ **Note** - `register` and `deregister` are internally used when you call `node.append` and `node.removeChild` respectively. Generally you don't need to use these methods unless you want to override the entire prototype.
+
 </details>
 
 ---
@@ -780,16 +863,20 @@ It should support multiple selectors comma separated and attribute selectors, ho
 ```ts
 const doc = createDocument();
 
-doc.append(doc.createElement("div", {
-  id: "my-div", class: "target", "data-visible": "true"
-}));
+doc.append(
+  doc.createElement("div", {
+    id: "my-div",
+    class: "target",
+    "data-visible": "true",
+  }),
+);
 
 // find node by ID attribute
 doc.getElementById("my-div");
 // => div#my-div.target
 
 // find element by CSS selector
-doc.querySelector('.target');
+doc.querySelector(".target");
 // => div#my-div.target
 
 // find elements by attribute CSS selector
@@ -801,7 +888,7 @@ doc.querySelectorAll("p, ul");
 // => []
 
 // find elements by class name
-doc.getElementsByClassName('target');
+doc.getElementsByClassName("target");
 // [div#my-div.target]
 
 // find elements by tag name
@@ -812,8 +899,8 @@ doc.getElementsByTagName("div");
 doc.getElementsByTagName("*");
 // => [div#my-div.target]
 ```
-</details>
 
+</details>
 
 ### Node & Element API
 
@@ -822,11 +909,13 @@ A partial implementation of the [Element API](https://developer.mozilla.org/en-U
 As a rule of thumb, most properties are `readonly` accessors (getters) for consistency and other reasons some might consider security related.
 
 #### Node - Append Child Nodes
+
 The Node API provides 4 methods to append nodes to other nodes:
-* `append`, which allows adding multiple nodes;
-* `appendChild` which only adds a single node;
-* `before` which allows adding multiple nodes **before** the target node;
-* `after` which allows adding multiple nodes **after** the target node;
+
+- `append`, which allows adding multiple nodes;
+- `appendChild` which only adds a single node;
+- `before` which allows adding multiple nodes **before** the target node;
+- `after` which allows adding multiple nodes **after** the target node;
 
 <details>
 <summary>Click to expand</summary>
@@ -839,8 +928,8 @@ const doc = createDocument();
 
 // Create elements and append new nodes
 const html = doc.createElement("html");
-const body =  doc.createElement("body");
-const head =  doc.createElement("head");
+const body = doc.createElement("body");
+const head = doc.createElement("head");
 
 // Append a single node
 html.append(head);
@@ -850,6 +939,7 @@ head.after(body);
 // Append the new element to the root node
 doc.appendChild(html);
 ```
+
 </details>
 
 ---
@@ -899,6 +989,7 @@ console.log(html.contains(title));
 console.log(doc.contains(title));
 // => true
 ```
+
 </details>
 
 ---
@@ -917,10 +1008,10 @@ import { createDocument } from "@thednp/domparser/dom";
 const doc = createDocument();
 
 // create nodes
-const html = doc.createElement('html');
-const head = doc.createElement('head');
-const body = doc.createElement('body');
-const comment = doc.createComment('This is a comment');
+const html = doc.createElement("html");
+const head = doc.createElement("head");
+const body = doc.createElement("body");
+const comment = doc.createComment("This is a comment");
 
 // append nodes to DOM tree
 doc.append(html);
@@ -931,10 +1022,11 @@ console.log(html.children);
 // => [head, body]
 
 // childNodes should also list other type of nodes
-// such as #text or #comment nodes 
+// such as #text or #comment nodes
 console.log(html.childNodes);
 // => [head, body, comment]
 ```
+
 </details>
 
 ---
@@ -952,8 +1044,8 @@ import { createDocument } from "@thednp/domparser/dom";
 const doc = createDocument();
 
 // create nodes
-const html = doc.createElement('html');
-const body = doc.createElement('body');
+const html = doc.createElement("html");
+const body = doc.createElement("body");
 
 // append a child to a parent node
 html.append(body);
@@ -966,10 +1058,11 @@ html.replaceChildren();
 
 // replace children of a given node
 html.replaceChildren(
-  doc.createElement('body',
-    doc.createElement('header'),
-    doc.createElement('main'),
-    doc.createElement('footer'),
+  doc.createElement(
+    "body",
+    doc.createElement("header"),
+    doc.createElement("main"),
+    doc.createElement("footer"),
   ),
 );
 
@@ -977,6 +1070,7 @@ html.replaceChildren(
 // can just remove itself
 html.remove();
 ```
+
 </details>
 
 ---
@@ -986,6 +1080,7 @@ html.remove();
 Nodes enhanced with DOM methods and properties don't allow direct access to manipulate the attributes of an `Element` like node, you must use the following API:
 
 ##### Non-namespace Attributes
+
 <details>
 <summary>Click to expand</summary>
 
@@ -996,7 +1091,8 @@ import { createDocument } from "@thednp/domparser/dom";
 const doc = createDocument();
 
 // create a non-namespace node
-const html = doc.createElement("html",
+const html = doc.createElement(
+  "html",
   // alternatively you could add an attributes object here
 );
 
@@ -1014,10 +1110,11 @@ html.getAttribute("id");
 html.id;
 html.className;
 ```
+
 </details>
 
-
 ##### Namespace Attributes
+
 <details>
 <summary>Click to expand</summary>
 
@@ -1028,9 +1125,11 @@ import { createDocument } from "@thednp/domparser/dom";
 const doc = createDocument();
 
 // namespaced attributes
-const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg",
+const svg = doc.createElementNS(
+  "http://www.w3.org/2000/svg",
+  "svg",
   // alternativelly add an attributes object here
-)
+);
 
 // set attributes
 svg.setAttributeNS("http://www.w3.org/2000/svg", "xmlns", "http://www.w3.org/2000/svg");
@@ -1043,13 +1142,14 @@ svg.hasAttributeNS("http://www.w3.org/2000/svg", "viewBox");
 // get attribute
 svg.getAttributeNS("http://www.w3.org/2000/svg", "xmlns");
 // => "http://www.w3.org/2000/svg"
-
 ```
+
 </details>
 
 ---
 
 #### Element - Selector Engine
+
 The Element API exposes all known methods to query the DOM tree except `getElementById` which is exclusive to the root node. Same caveats apply as for the Document API.
 
 <details>
@@ -1063,19 +1163,21 @@ const doc = createDocument();
 
 // create a DOM tree
 doc.append(
-  doc.createElement("html",
-    doc.createElement("head",
-      doc.createElement("title", "Page title")
-    ),
-    doc.createElement("body",
-      doc.createElement("main", { class: "container" },
+  doc.createElement(
+    "html",
+    doc.createElement("head", doc.createElement("title", "Page title")),
+    doc.createElement(
+      "body",
+      doc.createElement(
+        "main",
+        { class: "container" },
         doc.createElement("h1", "Page title"),
         doc.createElement("p", { class: "lead" }, "Lead paragraph"),
         doc.createElement("p", "Second paragraph"),
         doc.createElement("button", { "data-toggle": "popover" }, "Read more"),
-      )
-    )
-  )
+      ),
+    ),
+  ),
 );
 
 const paragraphs = doc.body.getElementsByTagName("p");
@@ -1102,25 +1204,25 @@ doc.contains(heading);
 const lead = doc.documentElement.getElementsByClassName("lead");
 // => [p.lead]
 
-const button = main.children.find(child => child.matches("[data-toggle]"))
+const button = main.children.find((child) => child.matches("[data-toggle]"));
 // => button[data-toggle="popover"]
 ```
-> ℹ️ **Note** - remember that the selector engine doesn't support CSS pseudo-selectors.
-</details>
 
+> ℹ️ **Note** - remember that the selector engine doesn't support CSS pseudo-selectors.
+
+</details>
 
 #### Node & Element - Content Exports
 
 The API provides properties for accessing the content of elements:
 
-* **`innerHTML`**
-  **Getter:** - returns the HTML markup contained *within* the element. This includes all child nodes (`Element` like nodes and text nodes), serialized to a formatted HTML string.
-* **`outerHTML`**
+- **`innerHTML`**
+  **Getter:** - returns the HTML markup contained _within_ the element. This includes all child nodes (`Element` like nodes and text nodes), serialized to a formatted HTML string.
+- **`outerHTML`**
   **Getter:** returns the complete HTML markup of the element, including the element itself and its contents.
-* **`textContent`**
+- **`textContent`**
   **Getter:** returns the concatenated text content of the element and all its descendants. This is the text that would be visible if the HTML were rendered, with all tags stripped out.
   **Setter:** replaces the `nodeValue` of a `TextNode` and for a `DOMNode` it will remove all its childnodes and replaced them with a `TextNode` having the specified `string` value.
-
 
 Examples:
 <details>
@@ -1141,47 +1243,49 @@ doc.body.append(div);
 
 // innerHTML
 console.log(div.innerHTML);
-// => 
+// =>
 `
 <p>Paragraph 1</p>
 <p>Paragraph 2</p>
-`
+`;
 
 // outerHTML
 console.log(div.outerHTML);
-// => 
+// =>
 `
 <div id="myDiv">
   <p>Paragraph 1</p>
   <p>Paragraph 2</p>
 </div>
-`
+`;
 
 // get() textContent
 console.log(div.textContent);
-// => 
+// =>
 `
 Paragraph 1
 Paragraph 2
-`
+`;
 
 // set() textContent
 div.textContent = "A new Node";
 
 console.log(div.textContent);
 
-// => 
+// =>
 `
 A new Node
-`
+`;
 ```
+
 </details>
 
-
 ## Other tools
+
 The library exports every of its tools you can use in your own library or app, attributes parser or tokenizer.
 
 ### createDocument
+
 <details>
 <summary>Click to expand</summary>
 
@@ -1195,6 +1299,7 @@ const createDocument = () => RootNode;
 ```
 
 Quick usage:
+
 ```ts
 import { createDocument } from "@thednp/domparser/dom";
 
@@ -1204,19 +1309,21 @@ const doc = createDocument();
 // use the available methods
 const html = doc.createElement("html");
 ```
+
 </details>
 
 ---
 
 ### tokenize
+
 <details>
 <summary>Click to expand</summary>
 
-```ts
+````ts
 /**
  * Tokenizes an HTML string into an array of HTML tokens.
  * These tokens represent opening tags, closing tags, text contents, and comments.
- * 
+ *
  * ```ts
  * type HTMLToken {
  *   type: "tag" | "comment" | "text";
@@ -1228,9 +1335,10 @@ const html = doc.createElement("html");
  * @returns An array of `HTMLToken` objects.
  */
 const tokenize = (html: string) => HTMLToken[];
-```
+````
 
 Quick usage:
+
 ```ts
 import { tokenize } from "@thednp/domparser";
 
@@ -1244,6 +1352,7 @@ const html = tokenize("<html></html>");
 */
 // isSC is short for isSelfClosing, e.g.: <path />
 ```
+
 </details>
 
 ---
@@ -1267,13 +1376,14 @@ const getBasicAttributes: (tagStr: string, options) => Record<string, string>;
 ```
 
 Quick usage:
+
 ```ts
 import { getBasicAttributes } from "@thednp/domparser";
 
 // define options
 const options = {
   unsafeAttrs: new Set(["data-url"]),
-}
+};
 
 // use the tokenizer methods
 const attributes = getBasicAttributes(
@@ -1290,32 +1400,34 @@ const attributes = getBasicAttributes(
 }
 */
 ```
+
 </details>
 
 **Other tools you might need to use**:
-* `isRoot: (node: unknown) => boolean` - check if an object is a `RootLike` or `RootNode`;
-* `isNode: (node: unknown) => boolean` - check if an object is any kind of node: root, element, text node, etc.
-* `isTag: (node: unknown) => boolean` - check if an object is an `Element` like node;
-* `isPrimitive: (node: unknown) => boolean` - check if value is either `string` or `number`.
 
+- `isRoot: (node: unknown) => boolean` - check if an object is a `RootLike` or `RootNode`;
+- `isNode: (node: unknown) => boolean` - check if an object is any kind of node: root, element, text node, etc.
+- `isTag: (node: unknown) => boolean` - check if an object is an `Element` like node;
+- `isPrimitive: (node: unknown) => boolean` - check if value is either `string` or `number`.
 
 ## Tree-shaking
+
 This library exports its components as separate modules so you can save even more space and allow for a more flexible sourcing of the code. This is to make sure that even if your setup isn't perfectly configured to handle tree-shaking, you are still bundling only what's actually used.
 <details>
 <summary>Click to expand</summary>
 
 ```ts
 // import Parser only
-import { Parser } from "@thednp/domparser/parser"
+import { Parser } from "@thednp/domparser/parser";
 
 // import DomParser only
-import { DomParser } from "@thednp/domparser/dom-parser"
+import { DomParser } from "@thednp/domparser/dom-parser";
 
 // import createDocument only
-import { createDocument } from "@thednp/domparser/dom"
+import { createDocument } from "@thednp/domparser/dom";
 ```
-</details>
 
+</details>
 
 ## TypeScript Support
 
@@ -1324,50 +1436,52 @@ import { createDocument } from "@thednp/domparser/dom"
 To provide a lightweight and performant DOM representation, the **Parser** creates "Node" like objects only with essential properties: `nodeName`, `tagName`, [`attributes`, `children`, `childNodes`] for `Element` like nodes and `nodeValue` for basic nodes like `#text`.
 
 This is why it's important to distinguish from native browser DOM API, the types have been simplified to set the right expectations and avoid accessing unsuported properties or methods. These are the main nodes in the results of the parser:
-* `RootLike` - is for the `Document` node;
-* `NodeLike` - is an `Element` like node;
-* `CommentLike` - is a `#comment` node;
-* `TextLike` - is a `#text` node;
-* `ChildLike` - is either `NodeLike`, `TextLike` or `CommentLike`.
+
+- `RootLike` - is for the `Document` node;
+- `NodeLike` - is an `Element` like node;
+- `CommentLike` - is a `#comment` node;
+- `TextLike` - is a `#text` node;
+- `ChildLike` - is either `NodeLike`, `TextLike` or `CommentLike`.
 
 Then we have **DomParser** which overrides some properties and enhance the node prototype with ancestor accessors, selector engine and attributes API. Here are the types for the enhanced nodes:
-* `RootNode` - extends `RootLike`;
-* `DOMNode` extends `NodeLike`;
-* `CommentNode` extends `CommentLike`;
-* `TextNode` extends `TextLike`;
-* `ChildNode` is either `TextNode`, `CommentNode` or `DOMNode`.
 
+- `RootNode` - extends `RootLike`;
+- `DOMNode` extends `NodeLike`;
+- `CommentNode` extends `CommentLike`;
+- `TextNode` extends `TextLike`;
+- `ChildNode` is either `TextNode`, `CommentNode` or `DOMNode`.
 
 ## Error Handling
 
 Both the **Parser** and the **DomParser** will attempt to parse even malformed HTML, however invalid tags or attributes might be ignored or handled in a specific way (depending on the `filterTags` and `filterAttrs` options).
 
-For critical errors (tag open/closing mismatch), **DomParser** throws a specific Error. It does *not* throw exceptions for typical parsing errors.
+For critical errors (tag open/closing mismatch), **DomParser** throws a specific Error. It does _not_ throw exceptions for typical parsing errors.
 
 Example:
+
 ```ts
 DomParser().parseFromString("<html><p><span></p></html>");
 //=> "DomParserError: Mismatched closing tag: </p>. Expected closing tag for <span>."
 ```
 
-
 ## Technical Notes
-* an audit of the parser reveals a number of _very strong advantages_: usage of character codes, minimal string operations, no nested loops or lookBacks and single pass processing;
-* **DomParser** will throw a specific error when an unmatched open/closing tag is detected;
-* both parser versions will handle self-closing tags and some cases of invalid markup such as `<path />` versus `<path></path>` (cases where both are valid) and `<meta name=".." />` vs `<meta name="..">` (only the second case is valid);
-* parsing HTML markup can lead to heavy memory usage so the tokenizer used by both parsers implements a chunking strategy to avoid memory overload, a default chunk size of 64kB and 128kB maximum token size which, when exceeded, the entire token will be skipped, check the next section for details;
-* the tokenizer will handle other cases of invalid markup like missing single/double quote which will result in stripping **all** attributes, while this sounds harsh, it's actually important to prevent breaking the tree structure; (e.g.: `<html lang="en>` becomes `<html>`);
-* both parser versions should be capable to handle HTML comments `<!-- comment -->` and `<!CDATA>` even if they have other valid tags inside, but considering that nested comments aren't supported in the current HTML5 draft; the comment's usual structure is `{ nodeName: "#comment", nodeValue: "<!-- comment -->" }`; the tokenizer can also handle framework specific hydration comments (e.g.: `<!--[!-->`);
-* another note is that `<!doctype>` tag is always stripped, but **DomParser** will add it to the root node in its `doctype` property, which is similar to the native browser API;
-* if the current DOM tree contains a `<meta charset="utf-8">` **DomParser** will use the `charset` value for the root property `charset`;
-* similar to the native browser DOMParser, this script returns a document like tree structure where the root element is a "root" property of the output; what's different is that our script will also export a list of tags and a list of components;
-* the script properly handles `CustomElement`s, UI Library components, and even camelCase tags like `clipPath` or attributes like `preserveAspectRatio`;
-* if you encounter any issue, please report it [here](https://github.com/thednp/domparser/issues), thanks!
 
+- an audit of the parser reveals a number of _very strong advantages_: usage of character codes, minimal string operations, no nested loops or lookBacks and single pass processing;
+- **DomParser** will throw a specific error when an unmatched open/closing tag is detected;
+- both parser versions will handle self-closing tags and some cases of invalid markup such as `<path />` versus `<path></path>` (cases where both are valid) and `<meta name=".." />` vs `<meta name="..">` (only the second case is valid);
+- parsing HTML markup can lead to heavy memory usage so the tokenizer used by both parsers implements a chunking strategy to avoid memory overload, a default chunk size of 64kB and 128kB maximum token size which, when exceeded, the entire token will be skipped, check the next section for details;
+- the tokenizer will handle other cases of invalid markup like missing single/double quote which will result in stripping **all** attributes, while this sounds harsh, it's actually important to prevent breaking the tree structure; (e.g.: `<html lang="en>` becomes `<html>`);
+- both parser versions should be capable to handle HTML comments `<!-- comment -->` and `<!CDATA>` even if they have other valid tags inside, but considering that nested comments aren't supported in the current HTML5 draft; the comment's usual structure is `{ nodeName: "#comment", nodeValue: "<!-- comment -->" }`; the tokenizer can also handle framework specific hydration comments (e.g.: `<!--[!-->`);
+- another note is that `<!doctype>` tag is always stripped, but **DomParser** will add it to the root node in its `doctype` property, which is similar to the native browser API;
+- if the current DOM tree contains a `<meta charset="utf-8">` **DomParser** will use the `charset` value for the root property `charset`;
+- similar to the native browser DOMParser, this script returns a document like tree structure where the root element is a "root" property of the output; what's different is that our script will also export a list of tags and a list of components;
+- the script properly handles `CustomElement`s, UI Library components, and even camelCase tags like `clipPath` or attributes like `preserveAspectRatio`;
+- if you encounter any issue, please report it [here](https://github.com/thednp/domparser/issues), thanks!
 
 ### Script and Style Content Handling
 
 This parser uses an efficient chunking strategy to handle large HTML documents:
+
 - Processes HTML in 64kB chunks to optimize memory usage
 - Limits inline `<script>` and `<style>` content to 128kB
 - Skips content beyond the limit while maintaining valid HTML structure
@@ -1375,12 +1489,12 @@ This parser uses an efficient chunking strategy to handle large HTML documents:
 
 For larger scripts and styles, consider using external files with `src` or `href` attributes.
 
-
 ## Backstory
+
 I've created some tools to generate SVG components for [VanJS](https://github.com/thednp/vite-plugin-vanjs-svg) and other tools, and I noticed my "hello world" app bundle was 102kB and looking into the dependencies, I found that an entire parser and tooling was all bundled in my app client side code and I thought: that's not good. Then I immediately started to work on this thing.
 
 The result: bundle size 10kB, render time significantly faster, basically microseconds.
 
-
 ## License
+
 **DomParser** is [MIT Licensed](https://github.com/thednp/domparser/blob/master/LICENSE).

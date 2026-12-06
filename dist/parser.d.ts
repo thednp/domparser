@@ -1,11 +1,4 @@
-/*!
-* @thednp/domparser ESM v0.2.0
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
-
-import { y as ParseResult } from "./types-C_vwulp0.js";
-//#region src/parts/parser.d.ts
+import { y as ParseResult } from "./types-ByAIX5sz.js";
 /**
  * **Parser**
  *
@@ -26,5 +19,3 @@ import { y as ParseResult } from "./types-C_vwulp0.js";
 export declare function Parser(): {
   parseFromString(htmlString?: string): ParseResult;
 };
-//#endregion
-//# sourceMappingURL=parser.d.ts.map

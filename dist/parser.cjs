@@ -1,12 +1,6 @@
-/*!
-* @thednp/domparser CJS v0.2.0
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
-
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-const require_util = require("./util-xq2Ufrfu.cjs");
-//#region src/parts/parser.ts
+const require_util = require("./util-C2Xk8OEl.cjs");
+// src/parts/parser.ts
 /**
 * **Parser**
 *
@@ -64,7 +58,7 @@ function Parser() {
 					children: []
 				};
 				currentParent.children.push(node);
-				!isSelfClosing && stack.push(node);
+				if (!isSelfClosing) stack.push(node);
 			} else if (!isSelfClosing && stack.length > 1) stack.pop();
 		}
 		return {
@@ -74,7 +68,6 @@ function Parser() {
 		};
 	} };
 }
-//#endregion
 exports.Parser = Parser;
 
 //# sourceMappingURL=parser.cjs.map

@@ -17,13 +17,22 @@ src/
   index.ts          — Main entry, re-exports all public API
   parts/
     util.ts         — Tokenizer, attribute parser, type guards, escape, constants
-    types.ts        — All TypeScript type definitions
+    types.d.ts      — All TypeScript type definitions
     parser.ts       — Lightweight Parser implementation
     dom-parser.ts   — DomParser with filtering and DOM API
     prototype.ts    — DOM node creation, tree manipulation, serialization
     selectors.ts    — CSS selector engine with LRU cache
 test/
   index.test.ts     — All tests (single file, 100% coverage)
+bench/
+  compare-parse.bench.ts    — Parser/DomParser vs jsdom comparison
+  compare-selectors.bench.ts — selector cache benchmark
+  update-readme.ts          — regenerates jsdom blocks in README.md
+  fixtures/
+    *.html                  — parse/query/serialize/memory fixtures
+    v0.1-latest/            — vendored v0.1.x release for comparison
+  *.bench.ts        — parse / query / serialize / memory benchmarks
+  tokenize-compare  — tokenizer output diff vs v0.1.x
 ```
 
 ## Build & Test Commands
@@ -34,9 +43,13 @@ pnpm check:ts       # TypeScript type checking (tsc --noEmit)
 pnpm lint           # Deno lint + type check
 pnpm build          # Build with tsdown (ESM + CJS)
 pnpm dev            # Serve demo on port 3000
+pnpm bench          # Run all benchmarks (parse, query, serialize, memory)
+pnpm bench:compare-parse    # Compare Parser/DomParser against jsdom
+pnpm bench:compare-selectors # Compare cached vs uncached selector queries
+pnpm bench:update-readme # Refresh the jsdom benchmark blocks in README.md
 ```
 
-**Always run `pnpm test && pnpm check:ts` before committing.** The `pnpm lint` command may fail on pre-existing sloppy import issues in `src/index.ts` — this is a known deno lint config issue, not a code problem.
+**Always run `pnpm test && pnpm check:ts` before committing.**
 
 ## Code Conventions
 
@@ -50,19 +63,28 @@ pnpm dev            # Serve demo on port 3000
 ## Key Patterns
 
 ### Node creation flow
+
 ```
 createElement() → createNode() → setupChildNode() → appendChild()
 ```
 
 ### Selector matching flow
+
 ```
 matchesSelector() → selectorCache.getMatchFunction() → matchParts(node, preParsedParts)
 ```
 
 ### Tokenizer flow
+
 ```
-tokenize() → chunk loop → char-by-char state machine → HTMLToken[]
+tokenize() → chunk loop → char-by-char state machine (index-sliced) → HTMLToken[]
 ```
+
+### Root/DOM registry
+
+Root nodes maintain a flat `ALL` array via `register`/`deregister` for fast root-level
+queries (`querySelector`, `getElementsByTagName`, etc.). Element-level queries traverse
+via `collectSubtree` because elements do not keep descendant registries.
 
 ## Testing
 
@@ -77,11 +99,10 @@ tokenize() → chunk loop → char-by-char state machine → HTMLToken[]
 **Zero runtime dependencies.** All devDependencies are for build/test tooling only.
 
 Key devDependencies:
-- `tsdown` — Build tool (ESM + CJS output)
-- `vitest` — Test framework
-- `jsdom` — Used only in benchmarks for comparison
+
+- `vite-plus` — Toolchain (VP): lint, format, test, pack
 - `typescript` — Type checking
-- `deno` — Linting (via `deno lint`)
+- `jsdom` — Used in benchmarks for comparison
 
 ## Common Pitfalls
 
@@ -90,3 +111,15 @@ Key devDependencies:
 3. **Self-closing tags** — Check both `isSC` flag AND `selfClosingTags` set. SVG `<path />` is valid but `<div />` is not.
 4. **Script/style content** — Tokenized as raw text up to 128KB limit. Content beyond limit is silently skipped.
 5. **Attribute quotes** — Missing quotes in HTML attributes causes ALL attributes on that tag to be stripped.
+
+## Publish Check
+
+Run this checklist before every release / publish:
+
+1. **No `istanbul ignore` comments in `/dist` js files** — Grep `dist/**/*.js` and `dist/**/*.cjs` for `istanbul ignore` / `@preserve` markers. Build output must be clean of coverage directives.
+2. **Docs sync** — `wiki/` folder (if any), `README.md`, `AGENTS.md`, and `llms.txt` are all up to date with the current implementation. Confirm examples, API signatures, and feature lists match source.
+3. **package.json** — Version bumped (semver) and all dependencies / devDependencies are current. `prepublishOnly` runs `vp up --latest && vpr format && vpr lint && vpr build && vp check --fix`.
+4. **Tests pass with 100% coverage** — `pnpm test` exits clean and Istanbul reports 100% statements / branches / functions / lines.
+5. **GitHub workflows** — `.github/workflows/ci.yml` and `.github/workflows/publish.yml` are functional. `playwright install` step must appear **only if** `playwright` is listed in `package.json` dependencies (not devDependencies). Currently neither workflow uses playwright — do not add it unless it becomes a declared dependency.
+6. **No Deno tooling** — Remove all `deno fmt`, `deno lint`, `deno lint --fix` references from `package.json` scripts and CI workflows. Confirm no `deno` entries remain in devDependencies or workflow setup steps.
+7. **Installation order in docs** — `README.md` and every `*.md` doc must list package managers in this exact order: **npm**, **pnpm**, **bun**, **vp (vite+)**. Do not reorder or omit any.

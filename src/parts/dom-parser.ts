@@ -54,9 +54,7 @@ import {
  * @param config the `Parser` options to apply to the parsing of the startHTML markup.
  * @returns The `Document` like root node
  */
-export const DomParser = (
-  config?: Partial<DomParserOptions>,
-) => {
+export const DomParser = (config?: Partial<DomParserOptions>) => {
   if (config && !isObj(config)) {
     throw new Error(`${DOM_ERROR} 1st parameter is not an object.`);
   }
@@ -146,26 +144,19 @@ export const DomParser = (
         if (unsafeTagDepth > 0) continue;
 
         if (tokenType === "text" || tokenType === "comment") {
-          newNode = createBasicNode(
-            `#${tokenType as "text" | "comment"}`,
-            value,
-          ) as ChildNode;
+          newNode = createBasicNode(`#${tokenType as "text" | "comment"}`, value) as ChildNode;
           currentParent.append(newNode);
           continue;
         }
 
         // Register tag/component type
-        (tagName[0] === toUpperCase(tagName[0]) || tagName.includes("-")
-          ? components
-          : tags).add(tagName);
+        (tagName[0] === toUpperCase(tagName[0]) || tagName.includes("-") ? components : tags).add(
+          tagName,
+        );
 
         if (!isClosing) {
           const attributes = getAttributes(value, getAttrOptions);
-          newNode = createElement.call(
-            root,
-            tagName as DOMNode["tagName"],
-            attributes,
-          );
+          newNode = createElement.call(root, tagName as DOMNode["tagName"], attributes);
           currentParent.append(newNode);
 
           if (onNodeCallback) onNodeCallback(newNode, currentParent, root);
@@ -175,7 +166,7 @@ export const DomParser = (
             root.charset = toUpperCase(charset);
           }
 
-          !isSelfClosing && stack.push(newNode);
+          if (!isSelfClosing) stack.push(newNode);
         } else if (!isSelfClosing && stack.length > 1) {
           stack.pop();
         }

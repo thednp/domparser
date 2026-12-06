@@ -1,18 +1,6 @@
 // parser.ts
-import type {
-  CommentLike,
-  NodeLike,
-  ParseResult,
-  RootLike,
-  TextLike,
-} from "./types.d.ts";
-import {
-  getBaseAttributes,
-  selfClosingTags,
-  tokenize,
-  toLowerCase,
-  toUpperCase,
-} from "./util.ts";
+import type { CommentLike, NodeLike, ParseResult, RootLike, TextLike } from "./types.d.ts";
+import { getBaseAttributes, selfClosingTags, tokenize, toLowerCase, toUpperCase } from "./util.ts";
 
 /**
  * **Parser**
@@ -49,26 +37,22 @@ export function Parser() {
         if (tokenType === "doctype") continue;
 
         if (tokenType === "text" || tokenType === "comment") {
-          currentParent.children.push(
-            {
-              nodeName: `#${tokenType}`,
-              nodeValue: value,
-            } as CommentLike | TextLike,
-          );
+          currentParent.children.push({
+            nodeName: `#${tokenType}`,
+            nodeValue: value,
+          } as CommentLike | TextLike);
           continue;
         }
 
         const isClosing = value.startsWith("/");
         const tagName = isClosing ? value.slice(1) : value.split(/[\s/>]/)[0];
         const tagNameLower = toLowerCase(tagName);
-        const isSelfClosing = isSC ||
-          selfClosingTags.has(tagNameLower);
+        const isSelfClosing = isSC || selfClosingTags.has(tagNameLower);
 
         // Register tag type
-        (tagName[0] === toUpperCase(tagName[0]) ||
-            tagName.includes("-")
-          ? components
-          : tags).add(tagName);
+        (tagName[0] === toUpperCase(tagName[0]) || tagName.includes("-") ? components : tags).add(
+          tagName,
+        );
 
         if (!isClosing) {
           const node: NodeLike = {
@@ -79,7 +63,7 @@ export function Parser() {
           };
 
           currentParent.children.push(node);
-          !isSelfClosing && stack.push(node);
+          if (!isSelfClosing) stack.push(node);
         } else if (!isSelfClosing && stack.length > 1) {
           stack.pop();
         }

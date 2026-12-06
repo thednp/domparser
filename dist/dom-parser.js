@@ -1,12 +1,6 @@
-/*!
-* @thednp/domparser ESM v0.2.0
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
-
-import { _ as toLowerCase, c as getAttributes, d as isObj, g as startsWith, h as selfClosingTags, n as DOM_ERROR, v as toUpperCase, y as tokenize } from "./util-C75ih6Lc.js";
-import { n as createDocument, r as createElement, t as createBasicNode } from "./prototype-lsaJtZTu.js";
-//#region src/parts/dom-parser.ts
+import { n as createDocument, r as createElement, t as createBasicNode } from "./prototype-B-1mVBiB.js";
+import { _ as toLowerCase, c as getAttributes, d as isObj, g as startsWith, h as selfClosingTags, n as DOM_ERROR, v as toUpperCase, y as tokenize } from "./util-a3-hjwcF.js";
+// src/parts/dom-parser.ts
 /**
 * **DomParser**
 *
@@ -19,12 +13,12 @@ import { n as createDocument, r as createElement, t as createBasicNode } from ".
 * const config = {
 *   // On creating new node callback function
 *   onNodeCallback?: myFunction(node: DOMNode) => DOMNode | YOURNode,
-*    attacks
+*   // Common dangerous tags that could lead to XSS attacks
 *   filterTags: [
 *     "script", "style", "iframe", "object", "embed", "base", "form",
 *     "input", "button", "textarea", "select", "option"
 *   ],
-*    attacks
+*   // Unsafe attributes that could lead to XSS attacks
 *   filterAttrs: [
 *     "onerror", "onload", "onunload", "onclick", "ondblclick", "onmousedown",
 *     "onmouseup", "onmouseover", "onmousemove", "onmouseout", "onkeydown",
@@ -107,7 +101,7 @@ const DomParser = (config) => {
 				if (onNodeCallback) onNodeCallback(newNode, currentParent, root);
 				const charset = attributes?.charset;
 				if (tagName === "meta" && charset) root.charset = toUpperCase(charset);
-				!isSelfClosing && stack.push(newNode);
+				if (!isSelfClosing) stack.push(newNode);
 			} else if (!isSelfClosing && stack.length > 1) stack.pop();
 		}
 		if (tagStack.length > 0) {
@@ -121,7 +115,6 @@ const DomParser = (config) => {
 		};
 	} };
 };
-//#endregion
 export { DomParser };
 
 //# sourceMappingURL=dom-parser.js.map

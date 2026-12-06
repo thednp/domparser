@@ -31,7 +31,7 @@ export const getBaseAttributes = (token: string) => {
 
   while ((match = ATTR_REGEX.exec(attrStr))) {
     const [, name, d, s, u] = match;
-    name !== "/" && (attrs[name] = d ?? s ?? u ?? "");
+    if (name !== "/") attrs[name] = d ?? s ?? u ?? "";
   }
 
   return attrs;
@@ -83,11 +83,8 @@ export const toUpperCase = (str: string): string => str.toUpperCase();
  * @param position The position to start looking from.
  * @returns `true` if the string starts with the prefix, `false` otherwise.
  */
-export const startsWith = (
-  str: string,
-  prefix: string,
-  position?: number,
-): boolean => str.startsWith(prefix, position);
+export const startsWith = (str: string, prefix: string, position?: number): boolean =>
+  str.startsWith(prefix, position);
 
 /**
  * Checks if a string ends with a specified suffix.
@@ -96,11 +93,8 @@ export const startsWith = (
  * @param position The position to start looking from.
  * @returns `true` if the string ends with the suffix, `false` otherwise.
  */
-export const endsWith = (
-  str: string,
-  suffix: string,
-  position?: number,
-): boolean => str.endsWith(suffix, position);
+export const endsWith = (str: string, suffix: string, position?: number): boolean =>
+  str.endsWith(suffix, position);
 
 /**
  * Creates a string from a character code.
@@ -115,8 +109,7 @@ export const fromCharCode = (char: number): string => String.fromCharCode(char);
  * @param index The index of the character to get the code for.
  * @returns The character code at the specified index.
  */
-export const charCodeAt = (str: string, index: number): number =>
-  str.charCodeAt(index);
+export const charCodeAt = (str: string, index: number): number => str.charCodeAt(index);
 
 /**
  * Defines a property on an object.
@@ -160,17 +153,15 @@ export const isObj = (node: unknown) =>
 export const isRoot = (
   node: RootLike | RootNode | ChildLike | ChildNode,
 ): node is RootLike | RootNode =>
-  isObj(node) && isNode(node as unknown as ChildLike) &&
-  node.nodeName === "#document";
+  isObj(node) && isNode(node as unknown as ChildLike) && node.nodeName === "#document";
 
 /**
  * Checks if a node is a tag node (`NodeLike` or `DOMNode`).
  * @param node The node to check.
  * @returns `true` if the node is a tag node, `false` otherwise.
  */
-export const isTag = (
-  node: ChildLike | ChildNode,
-): node is NodeLike | DOMNode => isObj(node) && "tagName" in node;
+export const isTag = (node: ChildLike | ChildNode): node is NodeLike | DOMNode =>
+  isObj(node) && "tagName" in node;
 
 /**
  * Checks if a node is a root node (`RootLike` or `RootNode`),
@@ -188,9 +179,8 @@ export const isNode = (
  * @param val The value to check.
  * @returns `true` if the value is a primitive, `false` otherwise.
  */
-export const isPrimitive = <T extends (number | string)>(
-  val: unknown,
-): val is T => typeof val === "string" || typeof val === "number";
+export const isPrimitive = <T extends number | string>(val: unknown): val is T =>
+  typeof val === "string" || typeof val === "number";
 
 /**
  * Trim a string value.
@@ -252,24 +242,17 @@ const DEFAULT_MAX_SCRIPT_SIZE = 128 * 1024; // 131072 = 128KB
  * @param html The HTML string to tokenize.
  * @returns An array of `HTMLToken` objects.
  */
-export const tokenize = (
-  html: string,
-  options: TokenizerOptions = {},
-): HTMLToken[] => {
-  const {
-    maxScriptSize = DEFAULT_MAX_SCRIPT_SIZE,
-    chunkSize = DEFAULT_CHUNK_SIZE,
-  } = options;
+export const tokenize = (html: string, options: TokenizerOptions = {}): HTMLToken[] => {
+  const { maxScriptSize = DEFAULT_MAX_SCRIPT_SIZE, chunkSize = DEFAULT_CHUNK_SIZE } = options;
 
   const specialTags = ["script", "style"] as const;
   const tokens: HTMLToken[] = [];
   const len = html.length;
   const COM_START = ["!--", "![CDATA["];
-  const COM_END = ["--", "]]"];
   let COM_TYPE = 0; // [0 = #comment, 1 = CDATA]
 
-  let token = "";
-  let scriptContent = "";
+  let tokenStart = 0;
+  let scriptStart = 0;
   let inTag = false;
   let inQuote = false;
   let quote = 0;
@@ -289,16 +272,13 @@ export const tokenize = (
       const char = charCodeAt(chunk, i);
 
       if (inStyleScript) {
-        const endSpecialTag = specialTags.find((t) =>
-          startsWith(html, `/${t}`, globalIndex + 1)
-        );
+        const endSpecialTag = specialTags.find((t) => startsWith(html, `/${t}`, globalIndex + 1));
 
-        if (char === 60 && endSpecialTag && !inTemplate && !inQuote) { // <
-          // istanbul ignore else @preserve
-          if (scriptContent.length < maxScriptSize) {
+        if (char === 60 && endSpecialTag && !inTemplate && !inQuote) {
+          if (globalIndex - scriptStart < maxScriptSize) {
             tokens.push({
               tokenType: "text",
-              value: trim(scriptContent),
+              value: trim(html.slice(scriptStart, globalIndex)),
               isSC: false,
             });
           }
@@ -307,20 +287,19 @@ export const tokenize = (
             value: "/" + endSpecialTag,
             isSC: false,
           });
-          scriptContent = "";
           inStyleScript = false;
+          tokenStart = globalIndex + endSpecialTag.length + 4;
           i += endSpecialTag.length + 2;
         } else {
-          // istanbul ignore next @preserve - don't crash the test!!
-          if (scriptContent.length >= maxScriptSize) {
+          if (globalIndex - scriptStart >= maxScriptSize) {
             // Once we hit the limit, just skip content until closing tag
             continue;
           }
-          if (char === 96) { // ` | 0x60
+          if (char === 96) {
+            // ` | 0x60
             inTemplate = !inTemplate;
             // " or ' | 0x22 or 0x27
           } else if (!inTemplate && (char === 34 || char === 39)) {
-            // istanbul ignore else @preserve
             if (!inQuote) {
               quote = char;
               inQuote = true;
@@ -328,17 +307,17 @@ export const tokenize = (
               inQuote = false;
             }
           }
-          scriptContent += fromCharCode(char);
         }
         continue;
       }
 
       if (inComment) {
-        token += fromCharCode(char);
-        if (
-          endsWith(token, COM_END[COM_TYPE]) &&
-          charCodeAt(html, globalIndex + 1) === 62
-        ) { // >
+        const isCommentEnd =
+          COM_TYPE === 1
+            ? char === 93 && charCodeAt(html, globalIndex - 1) === 93
+            : char === 45 && charCodeAt(html, globalIndex - 1) === 45;
+        if (isCommentEnd && charCodeAt(html, globalIndex + 1) === 62) {
+          const token = html.slice(tokenStart, globalIndex + 1);
           const tokenValue = COM_TYPE === 1 ? escape(token) : token;
           tokens.push({
             tokenType: "comment",
@@ -346,69 +325,62 @@ export const tokenize = (
             isSC: false,
           });
           inComment = false;
-          token = "";
+          tokenStart = globalIndex + 2;
           i += 1;
         }
         continue;
       }
 
-      if (
-        (inTag && hasEquals) &&
-        (char === 34 || char === 39)
-      ) {
+      if (inTag && hasEquals && (char === 34 || char === 39)) {
         if (!inQuote) {
           quote = char;
           inQuote = true;
         } else if (char === quote) {
           inQuote = false;
         }
-        token += fromCharCode(char);
         continue;
       }
 
-      if (
-        char === 60 && !inQuote && !inTemplate
-      ) { // 0x3c | "<"
+      if (char === 60 && !inQuote && !inTemplate) {
+        // 0x3c | "<"
+        const token = html.slice(tokenStart, globalIndex);
         const value = trim(token);
-        value &&
+        if (value) {
           tokens.push({
             tokenType: "text",
             value: inPre ? token : value,
             isSC: false,
           });
-        token = "";
+        }
 
-        const commentStart = COM_START.find((cs) =>
-          startsWith(html, cs, globalIndex + 1)
-        );
+        const commentStart = COM_START.find((cs) => startsWith(html, cs, globalIndex + 1));
         if (commentStart) {
           COM_TYPE = COM_START.indexOf(commentStart);
           inComment = true;
-          token += commentStart;
+          tokenStart = globalIndex + 1;
           i += commentStart.length;
           continue;
         }
 
         inTag = true;
         hasEquals = false;
-      } else if (
-        char === 62 && inTag && !inTemplate
-      ) { // 0x3e | ">"
+        tokenStart = globalIndex + 1;
+      } else if (char === 62 && inTag && !inTemplate) {
+        // 0x3e | ">"
+        const token = html.slice(tokenStart, globalIndex);
         if (token === "/pre") {
           inPre = false;
         } else if (token === "pre" || startsWith(token, "pre")) {
           inPre = true;
         }
-        const startSpecialTag = specialTags.find((t) =>
-          t === token || startsWith(token, t)
-        );
+        const startSpecialTag = specialTags.find((t) => t === token || startsWith(token, t));
         if (startSpecialTag && !endsWith(token, "/")) {
           inStyleScript = true;
+          scriptStart = globalIndex + 1;
         }
 
         const isDocType = startsWith(toLowerCase(token), "!doctype");
 
-        // istanbul ignore else @preserve
         if (token) {
           const isSC = endsWith(token, "/");
           const [tagName] = token.split(/\s/);
@@ -419,19 +391,18 @@ export const tokenize = (
             isSC,
           });
         }
-        token = "";
+        tokenStart = globalIndex + 1;
         inTag = false;
         inQuote = false;
         hasEquals = false;
       } else {
-        token += fromCharCode(char);
         if (char === 61) hasEquals = true; // "=" detected
       }
     }
     currentChunkStart = chunkEnd;
   }
 
-  const lastToken = trim(token);
+  const lastToken = inStyleScript ? "" : trim(html.slice(tokenStart));
   if (lastToken) {
     tokens.push({
       tokenType: "text",

@@ -1,13 +1,7 @@
-/*!
-* @thednp/domparser CJS v0.2.0
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
-
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-const require_util = require("./util-xq2Ufrfu.cjs");
-const require_prototype = require("./prototype-BJ-xbcFY.cjs");
-//#region src/parts/dom-parser.ts
+const require_prototype = require("./prototype-D3CpopB8.cjs");
+const require_util = require("./util-C2Xk8OEl.cjs");
+// src/parts/dom-parser.ts
 /**
 * **DomParser**
 *
@@ -20,12 +14,12 @@ const require_prototype = require("./prototype-BJ-xbcFY.cjs");
 * const config = {
 *   // On creating new node callback function
 *   onNodeCallback?: myFunction(node: DOMNode) => DOMNode | YOURNode,
-*    attacks
+*   // Common dangerous tags that could lead to XSS attacks
 *   filterTags: [
 *     "script", "style", "iframe", "object", "embed", "base", "form",
 *     "input", "button", "textarea", "select", "option"
 *   ],
-*    attacks
+*   // Unsafe attributes that could lead to XSS attacks
 *   filterAttrs: [
 *     "onerror", "onload", "onunload", "onclick", "ondblclick", "onmousedown",
 *     "onmouseup", "onmouseover", "onmousemove", "onmouseout", "onkeydown",
@@ -108,7 +102,7 @@ const DomParser = (config) => {
 				if (onNodeCallback) onNodeCallback(newNode, currentParent, root);
 				const charset = attributes?.charset;
 				if (tagName === "meta" && charset) root.charset = require_util.toUpperCase(charset);
-				!isSelfClosing && stack.push(newNode);
+				if (!isSelfClosing) stack.push(newNode);
 			} else if (!isSelfClosing && stack.length > 1) stack.pop();
 		}
 		if (tagStack.length > 0) {
@@ -122,7 +116,6 @@ const DomParser = (config) => {
 		};
 	} };
 };
-//#endregion
 exports.DomParser = DomParser;
 
 //# sourceMappingURL=dom-parser.cjs.map

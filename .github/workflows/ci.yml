@@ -26,31 +26,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: PNPM setup
-        uses: pnpm/action-setup@v3
-
-      - name: Deno Setup
-        uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-
       - name: Node Setup
         uses: actions/setup-node@v4
         with:
-          node-version: 22
-          cache: pnpm
+          node-version: 26
 
-      - name: Install Dependencies
-        run: pnpm install --no-frozen-lockfile
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1.21.2
+        with:
+          node-version: "26"
+          cache: true
 
       - name: Lint
-        run: pnpm lint
+        run: vpr lint
 
       - name: Build
-        run: pnpm build
+        run: vpr build
 
       - name: ViTest
-        run: pnpm test
+        run: vpr test
 
       - name: Upload coverage report to coveralls.io...
         uses: coverallsapp/github-action@master

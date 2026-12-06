@@ -1,14 +1,7 @@
-/*!
-* @thednp/domparser ESM v0.2.0
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
-
-import { C as TagAttr, D as TextOrComment, E as TextNode, O as TextToken, S as SelectorPart, T as TextLike, _ as NodeLike, a as CommentLike, b as RootLike, c as DOMNodeAttributes, d as ElementAPI, f as GetAttributesOptions, g as NodeAPI, h as MaybeChildNode, i as ChildNodeList, k as TokenizerOptions, l as DomParserOptions, m as MatchFunction, n as ChildLike, o as CommentNode, p as HTMLToken, r as ChildNode, s as DOMNode, t as ChildElementList, u as DomParserResult, v as NodeLikeAttributes, w as TagNames, x as RootNode, y as ParseResult } from "./types-C_vwulp0.js";
+import { C as TagAttr, D as TextOrComment, E as TextNode, O as TextToken, S as SelectorPart, T as TextLike, _ as NodeLike, a as CommentLike, b as RootLike, c as DOMNodeAttributes, d as ElementAPI, f as GetAttributesOptions, g as NodeAPI, h as MaybeChildNode, i as ChildNodeList, k as TokenizerOptions, l as DomParserOptions, m as MatchFunction, n as ChildLike, o as CommentNode, p as HTMLToken, r as ChildNode, s as DOMNode, t as ChildElementList, u as DomParserResult, v as NodeLikeAttributes, w as TagNames, x as RootNode, y as ParseResult } from "./types-ByAIX5sz.js";
 import { createBasicNode, createDocument, createElement, createNode } from "./dom.js";
 import { Parser } from "./parser.js";
 import { DomParser } from "./dom-parser.js";
-//#region src/parts/util.d.ts
 export declare const ATTR_REGEX: RegExp;
 /**
  * Get attributes from a string token and return an object
@@ -111,7 +104,7 @@ export declare const isNode: (node: ChildLike | ChildNode | NodeLikeAttributes |
  * @param val The value to check.
  * @returns `true` if the value is a primitive, `false` otherwise.
  */
-export declare const isPrimitive: <T extends (number | string)>(val: unknown) => val is T;
+export declare const isPrimitive: <T extends number | string>(val: unknown) => val is T;
 /**
  * Trim a string value.
  * @param str A string value
@@ -131,8 +124,6 @@ export declare const DOM_ERROR = "DomParserError:";
  * @returns An array of `HTMLToken` objects.
  */
 export declare const tokenize: (html: string, options?: TokenizerOptions) => HTMLToken[];
-//#endregion
-//#region src/parts/selectors.d.ts
 /**
  * Create a selector cache to help improve `match` based queries
  * (matches, querySelector, querySelectorAll).
@@ -160,9 +151,5 @@ export declare const selectorCache: SelectorCacheMap;
  * @returns `true` if the node matches the selector, `false` otherwise.
  */
 export declare const matchesSelector: (node: DOMNode, selector: string) => boolean;
-//#endregion
-//#region src/index.d.ts
 export declare const version: string;
-//#endregion
 export { type ChildElementList, type ChildLike, type ChildNode, type ChildNodeList, type CommentLike, type CommentNode, type DOMNode, type DOMNodeAttributes, DomParser, type DomParserOptions, type DomParserResult, type ElementAPI, type GetAttributesOptions, type HTMLToken, type MatchFunction, type MaybeChildNode, type NodeAPI, type NodeLike, type NodeLikeAttributes, type ParseResult, Parser, type RootLike, type RootNode, type SelectorPart, type TagAttr, type TagNames, type TextLike, type TextNode, type TextOrComment, type TextToken, type TokenizerOptions, createBasicNode, createDocument, createElement, createNode };
-//# sourceMappingURL=index.d.ts.map

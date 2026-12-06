@@ -1,18 +1,10 @@
-/*!
-* @thednp/domparser CJS v0.2.0
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
-
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-const require_util = require("./util-xq2Ufrfu.cjs");
-const require_prototype = require("./prototype-BJ-xbcFY.cjs");
+const require_util = require("./util-C2Xk8OEl.cjs");
+const require_prototype = require("./prototype-D3CpopB8.cjs");
 const require_parser = require("./parser.cjs");
 const require_dom_parser = require("./dom-parser.cjs");
-//#endregion
-//#region src/index.ts
-const version = "0.2.0";
-//#endregion
+// src/index.ts
+const version = "0.2.1";
 exports.ATTR_REGEX = require_util.ATTR_REGEX;
 exports.DOM_ERROR = require_util.DOM_ERROR;
 exports.DomParser = require_dom_parser.DomParser;

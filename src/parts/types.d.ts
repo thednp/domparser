@@ -1,7 +1,6 @@
 // types.ts
 export type TagNames = keyof HTMLElementTagNameMap | keyof SVGElementTagNameMap;
-export type TagAttr<T extends TagNames> =
-  (HTMLElementTagNameMap & SVGElementTagNameMap)[T];
+export type TagAttr<T extends TagNames> = (HTMLElementTagNameMap & SVGElementTagNameMap)[T];
 
 /**
  * Represents a text node in the DOM
@@ -84,7 +83,7 @@ export type NodeAPI = {
  * Node API
  */
 export type ElementAPI = {
-  readonly tagName: string & TagNames;
+  readonly tagName: TagNames;
   readonly attributes: Map<string, string>;
   readonly textContent: string;
   readonly innerHTML: string;
@@ -110,7 +109,6 @@ export type ElementAPI = {
   removeAttributeNS: (ns: string, attrName: string) => void;
   replaceChildren: (...children: DOMNode[]) => void;
   removeChild: (child: ChildNode) => void;
-  registerChild: (child: DOMNode) => void;
   remove: () => void;
   cleanup: () => void;
   children: DOMNode[];
@@ -125,10 +123,8 @@ export type MaybeChildNode = ChildNode | string | number;
 /**
  * Represents the root document node
  */
-export type RootNode =
-  & Omit<NodeAPI, "nodeName" | "ownerDocument">
-  & Omit<ElementAPI, "attributes" | "tagName">
-  & {
+export type RootNode = Omit<NodeAPI, "nodeName" | "ownerDocument"> &
+  Omit<ElementAPI, "attributes" | "tagName"> & {
     nodeName: "#document";
     charset?: string;
     doctype?: string;
@@ -140,13 +136,13 @@ export type RootNode =
     deregister: (node: DOMNode) => void;
     getElementById: (id: string) => DOMNode | null;
     createElement: (
-      tagName: string & TagNames,
+      tagName: TagNames,
       first?: MaybeChildNode | NodeLikeAttributes,
       ...childNodes: MaybeChildNode[]
     ) => DOMNode;
     createElementNS: (
       namespace: string,
-      tagName: string & keyof SVGElementTagNameMap,
+      tagName: keyof SVGElementTagNameMap,
       first?: MaybeChildNode | NodeLikeAttributes,
       ...childNodes: MaybeChildNode[]
     ) => DOMNode;
@@ -188,11 +184,7 @@ export type TextToken = {
  * Parser configuration options
  */
 export type DomParserOptions = {
-  onNodeCallback: (
-    node: DOMNode,
-    parent: RootNode | DOMNode,
-    root: RootNode,
-  ) => ChildNode;
+  onNodeCallback: (node: DOMNode, parent: RootNode | DOMNode, root: RootNode) => ChildNode;
   filterTags: string[];
   filterAttrs: string[];
 };

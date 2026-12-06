@@ -13,15 +13,26 @@
 
 - [Main entry](https://github.com/thednp/domparser/blob/master/src/index.ts): Re-exports all public API components
 - [Tokenizer and utilities](https://github.com/thednp/domparser/blob/master/src/parts/util.ts): HTML tokenizer with chunking, attribute parser, type guards
-- [TypeScript types](https://github.com/thednp/domparser/blob/master/src/parts/types.ts): All type definitions for nodes, options, and results
+- [TypeScript types](https://github.com/thednp/domparser/blob/master/src/parts/types.d.ts): All type definitions for nodes, options, and results
 - [Lightweight Parser](https://github.com/thednp/domparser/blob/master/src/parts/parser.ts): Fast DOM tree creation without DOM API
 - [DomParser](https://github.com/thednp/domparser/blob/master/src/parts/dom-parser.ts): Full DOM-like parser with filtering and validation
 - [DOM prototype](https://github.com/thednp/domparser/blob/master/src/parts/prototype.ts): Node creation, tree manipulation, serialization, selector integration
 - [Selector engine](https://github.com/thednp/domparser/blob/master/src/parts/selectors.ts): CSS selector matching with LRU cache (100 entries)
 - [Tests](https://github.com/thednp/domparser/blob/master/test/index.test.ts): 100% coverage test suite
 
+## Benchmarks
+
+- [Benchmark suite](https://github.com/thednp/domparser/blob/master/bench/README.md): Comparative benchmarks of current version vs latest v0.1.x across parse, query, serialization, and memory
+- [Parse benchmark](https://github.com/thednp/domparser/blob/master/bench/parse.bench.ts): Parser and DomParser throughput on small/medium/large/deep/SVG fixtures
+- [Query benchmark](https://github.com/thednp/domparser/blob/master/bench/query.bench.ts): querySelector/querySelectorAll throughput across common selectors
+- [Serialization benchmark](https://github.com/thednp/domparser/blob/master/bench/serialize.bench.ts): innerHTML/outerHTML/textContent throughput
+- [Memory benchmark](https://github.com/thednp/domparser/blob/master/bench/memory.bench.ts): Heap delta after parsing (run with --expose-gc)
+- [Tokenizer output comparison](https://github.com/thednp/domparser/blob/master/bench/tokenize-compare.cjs): Verifies current tokenizer output matches v0.1.x
+- [JSDOM comparison benchmark](https://github.com/thednp/domparser/blob/master/bench/compare-parse.bench.ts): Compares Parser, DomParser, and jsdom for parsing, querying, and generation
+- [README benchmark updater](https://github.com/thednp/domparser/blob/master/bench/update-readme.ts): Regenerates the jsdom benchmark blocks in README.md
+
 ## Optional
 
-- [Benchmark](https://github.com/thednp/domparser/blob/master/demo/benchmark.ts): Performance comparison against jsdom
+- [Benchmark](https://github.com/thednp/domparser/blob/master/bench/compare-parse.bench.ts): Performance comparison against jsdom
 - [npm](https://www.npmjs.com/package/@thednp/domparser): Package registry
 - [GitHub](https://github.com/thednp/domparser): Repository and issues

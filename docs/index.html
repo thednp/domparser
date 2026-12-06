@@ -1,0 +1,633 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>DomParser Demo</title>
+    <meta
+      name="description"
+      content="Interactive demo for @thednp/domparser — a tiny, fast, isomorphic HTML parser."
+    />
+    <link rel="shortcut icon" href="./favicon.svg" type="image/svg+xml" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;900&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0d0c;
+        --bg-soft: #111614;
+        --panel: rgba(255, 255, 255, 0.035);
+        --border: rgba(255, 255, 255, 0.09);
+        --border-strong: rgba(213, 255, 94, 0.25);
+        --ink: #eef2ee;
+        --muted: #8d978f;
+        --accent: #d5ff5e;
+        --accent-deep: #9dc53a;
+        --shadow: 0 30px 80px rgba(0, 0, 0, 0.45);
+        --font-display: "Archivo", "Helvetica Neue", sans-serif;
+        --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+
+      body {
+        background:
+          radial-gradient(circle at 15% 10%, rgba(213, 255, 94, 0.11), transparent 45%),
+          radial-gradient(circle at 85% 85%, rgba(76, 175, 80, 0.08), transparent 40%),
+          linear-gradient(180deg, var(--bg) 0%, #070908 100%);
+        color: var(--ink);
+        font-family: var(--font-mono);
+        font-size: 15px;
+        line-height: 1.55;
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+      }
+
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        opacity: 0.35;
+        background-image:
+          linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+          linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+        background-size: 64px 64px;
+        mask-image: radial-gradient(circle at center, black, transparent 85%);
+      }
+
+      .shell {
+        position: relative;
+        max-width: 1360px;
+        margin: 0 auto;
+        padding: clamp(1.5rem, 4vw, 4rem) clamp(1rem, 3vw, 2.5rem) 4rem;
+      }
+
+      .reveal {
+        animation: rise 0.55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+      }
+
+      .reveal:nth-child(2) {
+        animation-delay: 0.08s;
+      }
+
+      .reveal:nth-child(3) {
+        animation-delay: 0.16s;
+      }
+
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(14px);
+        }
+
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .reveal {
+          animation: none;
+        }
+      }
+
+      .topbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1.25rem;
+        padding-bottom: 1.5rem;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.9rem;
+        text-decoration: none;
+        color: inherit;
+      }
+
+      .brand-mark {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        border: 1px solid var(--border-strong);
+        border-radius: 14px;
+        background: linear-gradient(140deg, rgba(213, 255, 94, 0.2), rgba(213, 255, 94, 0));
+        color: var(--accent);
+        font-family: var(--font-display);
+        font-weight: 900;
+        font-size: 1.1rem;
+        box-shadow: inset 0 0 24px rgba(213, 255, 94, 0.12);
+      }
+
+      .brand-text strong {
+        display: block;
+        font-family: var(--font-display);
+        font-size: 1.24rem;
+        font-weight: 900;
+        letter-spacing: -0.02em;
+        /* text-transform: uppercase; */
+      }
+
+      .brand-text span {
+        display: block;
+        color: var(--muted);
+        font-size: 0.78rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.55rem;
+      }
+
+      .link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.55rem 0.95rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: var(--panel);
+        color: var(--ink);
+        font-size: 0.82rem;
+        font-weight: 500;
+        letter-spacing: 0.04em;
+        text-decoration: none;
+        transition:
+          transform 0.16s ease,
+          border-color 0.16s ease,
+          background 0.16s ease;
+      }
+
+      .link:hover,
+      .link:focus-visible {
+        transform: translateY(-1px);
+        border-color: var(--border-strong);
+        background: rgba(213, 255, 94, 0.09);
+        color: var(--accent);
+      }
+
+      .hero {
+        display: grid;
+        gap: 1.2rem;
+        padding: clamp(2rem, 5vw, 4.5rem) 0 clamp(1.5rem, 3vw, 2.75rem);
+      }
+
+      .eyebrow {
+        align-self: start;
+        padding: 0.35rem 0.7rem;
+        /* border: 1px solid var(--border); */
+        border-radius: 999px;
+        color: var(--accent);
+        font-size: 0.72rem;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+      }
+
+      .hero h1 {
+        margin: 0;
+        max-width: 22ch;
+        font-family: var(--font-display);
+        font-size: clamp(2.4rem, 6vw, 4.75rem);
+        font-weight: 900;
+        line-height: 0.98;
+        letter-spacing: -0.045em;
+        text-transform: uppercase;
+      }
+
+      .hero h1 em {
+        font-style: normal;
+        color: var(--accent);
+        text-shadow: 0 0 44px rgba(213, 255, 94, 0.25);
+      }
+
+      .hero p {
+        max-width: 68ch;
+        margin: 0;
+        color: var(--muted);
+        font-size: clamp(0.95rem, 1.3vw, 1.06rem);
+      }
+
+      .layout {
+        display: grid;
+        gap: 1.25rem;
+        grid-template-columns: minmax(320px, 1fr) minmax(360px, 1fr);
+        align-items: start;
+      }
+
+      @media (max-width: 960px) {
+        .layout {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      .panel {
+        display: grid;
+        gap: 0.85rem;
+        padding: 1.15rem;
+        border: 1px solid var(--border);
+        border-radius: 22px;
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(14px);
+      }
+
+      .panel-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+      }
+
+      .panel-title {
+        display: flex;
+        align-items: center;
+        gap: 0.55rem;
+        font-family: var(--font-display);
+        font-size: 0.85rem;
+        font-weight: 700;
+        letter-spacing: 0.18em;
+        text-transform: uppercase;
+      }
+
+      .panel-title::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        background: var(--accent);
+        box-shadow: 0 0 12px rgba(213, 255, 94, 0.7);
+      }
+
+      .segmented {
+        display: inline-flex;
+        padding: 3px;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.25);
+      }
+
+      .segmented label {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.4rem 0.85rem;
+        border-radius: 999px;
+        color: var(--muted);
+        font-size: 0.78rem;
+        font-weight: 500;
+        letter-spacing: 0.06em;
+        cursor: pointer;
+        transition:
+          color 0.16s ease,
+          background 0.16s ease;
+      }
+
+      .segmented input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+
+      .segmented label:has(input:checked) {
+        background: var(--accent);
+        color: #10160a;
+      }
+
+      .field {
+        display: grid;
+        gap: 0.35rem;
+        color: var(--muted);
+        font-size: 0.75rem;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      textarea {
+        width: 100%;
+        min-height: clamp(320px, 46vh, 620px);
+        padding: 1rem;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: rgba(0, 0, 0, 0.32);
+        color: #d9e6d9;
+        font-family: var(--font-mono);
+        font-size: 0.85rem;
+        line-height: 1.5;
+        resize: vertical;
+        tab-size: 2;
+      }
+
+      textarea:focus-visible,
+      output:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+      }
+
+      .chip {
+        padding: 0.35rem 0.6rem;
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        background: rgba(0, 0, 0, 0.22);
+        color: var(--muted);
+        font-size: 0.75rem;
+      }
+
+      .chip strong {
+        color: var(--accent);
+        font-weight: 500;
+      }
+
+      output {
+        display: grid;
+        gap: 0.45rem;
+        padding: 0.85rem 1rem;
+        border: 1px dashed var(--border);
+        border-radius: 16px;
+        background: rgba(213, 255, 94, 0.045);
+        font-size: 0.82rem;
+      }
+
+      output p {
+        margin: 0;
+      }
+
+      output b {
+        color: var(--accent);
+        font-weight: 500;
+      }
+
+      pre {
+        max-height: clamp(340px, 52vh, 720px);
+        margin: 0;
+        padding: 1rem;
+        overflow: auto;
+        border: 1px solid var(--border);
+        border-radius: 16px;
+        background: rgba(0, 0, 0, 0.4);
+        color: #cfe3cf;
+        font-family: var(--font-mono);
+        font-size: 0.82rem;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        word-break: break-word;
+        tab-size: 2;
+      }
+
+      .footer {
+        margin-top: 2rem;
+        padding-top: 1.25rem;
+        border-top: 1px solid var(--border);
+        color: var(--muted);
+        font-size: 0.78rem;
+      }
+
+      .footer a {
+        color: var(--accent);
+        text-decoration: none;
+        border-bottom: 1px dotted currentColor;
+      }
+
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+    </style>
+  </head>
+
+  <body>
+    <main class="shell">
+      <header class="topbar reveal">
+        <a
+          class="brand"
+          href="https://github.com/thednp/domparser"
+          target="_blank"
+          rel="noreferrer"
+        >
+          <span class="brand-text">
+            <strong>@thednp/domparser</strong>
+            <span>tiny isomorphic html parser</span>
+          </span>
+        </a>
+
+        <nav class="links" aria-label="Project links">
+          <a
+            class="link"
+            href="https://github.com/thednp/domparser"
+            target="_blank"
+            rel="noreferrer"
+          >
+            GitHub ↗
+          </a>
+          <a
+            class="link"
+            href="https://www.npmjs.com/package/@thednp/domparser"
+            target="_blank"
+            rel="noreferrer"
+          >
+            npm ↗
+          </a>
+          <a
+            class="link"
+            href="https://github.com/thednp/domparser/releases"
+            target="_blank"
+            rel="noreferrer"
+          >
+            Releases ↗
+          </a>
+        </nav>
+      </header>
+
+      <section class="hero reveal">
+        <span class="eyebrow">live parser playground</span>
+        <h1>Parse markup. <em>Inspect instantly.</em></h1>
+        <p>
+          Paste HTML and switch between the lightweight <strong>Parser</strong> and the full
+          <strong>DomParser</strong> with selectors, attributes, and DOM manipulation. This demo
+          runs entirely on the same source powering the published package.
+        </p>
+      </section>
+
+      <section class="layout reveal">
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Input</h2>
+            <div class="segmented" role="radiogroup" aria-label="Parser type">
+              <label>
+                <input type="radio" id="parser-type-parser" name="parser-type" value="Parser" />
+                Parser
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  id="parser-type-domparser"
+                  name="parser-type"
+                  value="DomParser"
+                  checked
+                />
+                DomParser
+              </label>
+            </div>
+          </div>
+
+          <label class="field" for="input"> Paste HTML in Here </label>
+          <textarea id="input" name="input" spellcheck="false" aria-describedby="input-help">
+<!doctype html>
+<html>
+  <head>
+    <meta charset="UTF-8">
+    <title>Example</title>
+    <style id="my-style">p {margin: 0}</style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <script>const test = `<script>let a = 0;</script>`;</script>
+    <![CDATA[
+    /* This could contain unescaped chars like < or & */
+    ]]>
+  </head>
+  <body>
+    <script xmlns=""/>
+    <!----><!--[-->
+    <h1>Sample<!----></h1>
+    <h2>
+      <!---->
+      don't re-invent <br/>the wheel <br/>every time<!---->
+    </h2>
+    <pre><code>don't re-invent<br/>the wheel <br>every time</code></pre>
+    <!--
+      this is a comment
+      <span>this is a span inside comment</span>
+    -->
+    <path d='M0 0L5 5'></path>
+    <path d='M0 0L10 5' />
+    <icon id="fancy" class="no-display" />
+    <button class="button" data-url="https://test.com">
+      <icon id="icon" />
+      <!--]-->Click me<!----><!-- ![ -->
+    </button>
+    <Command id="comment">
+      <some-element>Text</some-element>
+    </Command>
+    <button data-click="yes" onclick="sayWhat();" disabled />
+  </body>
+</html>
+          </textarea>
+          <p id="input-help" class="visually-hidden">Edit the HTML to update the parsed output.</p>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <h2 class="panel-title">Output</h2>
+            <span class="chip">live</span>
+          </div>
+
+          <output id="output" aria-live="polite"></output>
+
+          <label class="field" for="code" id="serialized-label"> Serialized Output </label>
+          <pre id="code"></pre>
+        </div>
+      </section>
+
+      <footer class="footer reveal">
+        Source and issues live on
+        <a href="https://github.com/thednp/domparser" target="_blank" rel="noreferrer">GitHub</a>.
+        Install from
+        <a href="https://www.npmjs.com/package/@thednp/domparser" target="_blank" rel="noreferrer"
+          >npm</a
+        >.
+      </footer>
+    </main>
+
+    <script type="module">
+      import { Parser, DomParser, escape } from "../src/index.ts";
+
+      const parsers = {
+        Parser,
+        DomParser,
+      };
+
+      const radios = Array.from(document.getElementsByTagName("input"));
+      const [input] = document.getElementsByTagName("textarea");
+      const [output] = document.getElementsByTagName("output");
+      const [pre] = document.getElementsByTagName("pre");
+      const serializedLabel = document.getElementById("serialized-label");
+
+      function debounce(func, delay = 280) {
+        let timeoutId;
+        return function debounced(...args) {
+          clearTimeout(timeoutId);
+          timeoutId = setTimeout(() => func.apply(this, args), delay);
+        };
+      }
+
+      function render({ parserType, doc, tags, components, elapsed }) {
+        const safeTags = tags.map((tag) => escape(tag)).join(", ");
+        const safeComponents = components.length
+          ? components.map((component) => escape(component)).join(", ")
+          : "none";
+        const hasDomApi = parserType === "DomParser";
+        const serialized = hasDomApi
+          ? (doc?.documentElement?.outerHTML ?? "No <html> element found.")
+          : "Parser doesn't provide DOM API";
+
+        pre.innerText = serialized;
+        serializedLabel.innerText = hasDomApi ? "Serialized Output" : "Parser Output";
+
+        output.innerHTML = `
+      < p > <b>Parser</b>: ${parserType}</p>
+<p><b>Parse time</b>: ${elapsed.toFixed(2)}ms</p>
+<p><b>Tags</b>: ${safeTags || "none"}</p>
+<p><b>Components</b>: ${safeComponents}</p>
+`;
+      }
+
+      const update = debounce(() => {
+        const parserType = radios.find((radio) => radio.checked)?.value || "DomParser";
+        const started = performance.now();
+        const { root: doc, components, tags } = parsers[parserType]().parseFromString(input.value);
+        const elapsed = performance.now() - started;
+
+        render({ parserType, doc, tags, components, elapsed });
+      });
+
+      input.addEventListener("input", update);
+      radios.forEach((radio) => radio.addEventListener("change", update));
+      update();
+    </script>
+  </body>
+</html>

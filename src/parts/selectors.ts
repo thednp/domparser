@@ -29,17 +29,14 @@ class SelectorCacheMap extends Map<string, MatchFunction> {
       // If cache is full, remove oldest entry
       if (this.size >= maxSize) {
         const firstKey = this.keys().next().value;
-        /* istanbul ignore else @preserve */
-        if (firstKey) this.delete(firstKey);
+        this.delete(firstKey as string);
       }
 
       // Parse selector parts once and create a matcher function
-      const selectorGroups = selector
-        .split(",")
-        .map((s) => parseSelector(s.trim()));
+      const selectorGroups = selector.split(",").map((s) => parseSelector(s.trim()));
 
       matchFn = (node: DOMNode): boolean =>
-        selectorGroups.some((parts) => matchParts(node, parts));
+        selectorGroups.some((parts) => parts.length > 0 && matchParts(node, parts));
 
       this.set(selector, matchFn);
     } else {
@@ -59,7 +56,7 @@ class SelectorCacheMap extends Map<string, MatchFunction> {
       hits: this.hits,
       misses: this.misses,
       // prevent division by ZERO
-      hitRate: this.hits / ((this.hits + this.misses) || 1),
+      hitRate: this.hits / (this.hits + this.misses || 1),
     };
   }
 }
@@ -77,8 +74,7 @@ const SELECTOR_REGEX = /([.#]?[\w-]+|\[[\w-]+(?:=[^\]]+)?\])+/g;
  */
 const parseSelector = (selector: string): SelectorPart[] => {
   const parts: SelectorPart[] = [];
-  /* istanbul ignore next @preserve */
-  const matches = selector.match(SELECTOR_REGEX) || [];
+  const matches = selector.match(SELECTOR_REGEX) ?? [];
 
   for (const match of matches) {
     if (startsWith(match, "#")) {
@@ -93,7 +89,7 @@ const parseSelector = (selector: string): SelectorPart[] => {
         value: value ? value.replace(/['"]/g, "") : undefined,
       });
     } else {
-      parts.push({ type: "", name: toLowerCase(match) });
+      parts.push({ type: "", name: toLowerCase(match), value: match.toUpperCase() });
     }
   }
   return parts;
@@ -112,15 +108,15 @@ const matchParts = (node: DOMNode, parts: SelectorPart[]): boolean =>
         return node.attributes.get("id") === part.value;
       }
       case ".": {
-        const classes = node.attributes.get("class")?.split(/\s+/) || [];
-        return classes.includes(part.value as string);
+        const classAttr = node.attributes.get("class");
+        return classAttr ? (" " + classAttr + " ").includes(" " + part.value + " ") : false;
       }
       case "[": {
         const attrValue = node.attributes.get(part.name);
         return part.value ? attrValue === part.value : attrValue !== undefined;
       }
       default: {
-        return toLowerCase(node.tagName) === part.name;
+        return node.nodeName === part.value;
       }
     }
   });

@@ -1,11 +1,4 @@
-/*!
-* @thednp/domparser CJS v0.2.0
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
-
-import { l as DomParserOptions, x as RootNode } from "./types-BKepT8m1.cjs";
-//#region src/parts/dom-parser.d.ts
+import { l as DomParserOptions, x as RootNode } from "./types-Dbn-IMY5.cjs";
 /**
  * **DomParser**
  *
@@ -47,5 +40,3 @@ export declare const DomParser: (config?: Partial<DomParserOptions>) => {
     tags: string[];
   };
 };
-//#endregion
-//# sourceMappingURL=dom-parser.d.cts.map

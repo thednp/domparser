@@ -1,11 +1,4 @@
-/*!
-* @thednp/domparser CJS v0.2.0
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
-
-import { y as ParseResult } from "./types-BKepT8m1.cjs";
-//#region src/parts/parser.d.ts
+import { y as ParseResult } from "./types-Dbn-IMY5.cjs";
 /**
  * **Parser**
  *
@@ -26,5 +19,3 @@ import { y as ParseResult } from "./types-BKepT8m1.cjs";
 export declare function Parser(): {
   parseFromString(htmlString?: string): ParseResult;
 };
-//#endregion
-//# sourceMappingURL=parser.d.cts.map
