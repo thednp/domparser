@@ -144,7 +144,7 @@ Run this checklist before every release / publish:
 
 1. **No `istanbul ignore` comments in `/dist` js files** — Grep `dist/**/*.js` and `dist/**/*.cjs` for `istanbul ignore` / `@preserve` markers. Build output must be clean of coverage directives.
 2. **Docs sync** — `wiki/` folder (if any), `README.md`, `AGENTS.md`, and `llms.txt` are all up to date with the current implementation. Confirm examples, API signatures, and feature lists match source.
-3. **package.json** — Version bumped (semver) and all dependencies / devDependencies are current. `prepublishOnly` runs `vp up --latest && vpr format && vpr lint && vpr build && vp check --fix`.
+3. **package.json** — Version bumped (semver) and all dependencies / devDependencies are current. `prepublishOnly` runs `vp up --latest && vpr build && vp check --fix`.
 4. **Tests pass with 100% coverage** — `pnpm test` exits clean and Istanbul reports 100% statements / branches / functions / lines.
 5. **GitHub workflows** — `.github/workflows/ci.yml` and `.github/workflows/publish.yml` are functional. `playwright install` step must appear **only if** `playwright` is listed in `package.json` dependencies (not devDependencies). Currently neither workflow uses playwright — do not add it unless it becomes a declared dependency.
 6. **No Deno tooling** — Remove all `deno fmt`, `deno lint`, `deno lint --fix` references from `package.json` scripts and CI workflows. Confirm no `deno` entries remain in devDependencies or workflow setup steps.

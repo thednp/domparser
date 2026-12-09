@@ -1,6 +1,6 @@
 {
   "name": "@thednp/domparser",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "🍝 Super light HTML parser for isomorphic applications.",
   "keywords": [
     "dom",
@@ -61,11 +61,6 @@
     "test": "vpr pre-test && vp test --run --browser.headless",
     "test:watch": "vpr pre-test && vp test --browser.headless",
     "clean-coverage": "rm -rf coverage .nyc_output .coverage",
-    "format": "vp fmt src",
-    "lint": "vpr lint:ts && vpr check:ts",
-    "lint:ts": "vp lint src",
-    "check:ts": "tsc --noEmit",
-    "fix:ts": "vp lint src --fix",
     "build": "vp pack",
     "bench": "vpr bench:parse && vpr bench:query && vpr bench:serialize && vpr bench:memory && vpr bench:compare",
     "bench:parse": "vpx bench/parse.bench.ts",
@@ -77,7 +72,7 @@
     "bench:compare-parse": "vpx bench/compare-parse.bench.ts",
     "bench:compare-selectors": "vpx bench/compare-selectors.bench.ts",
     "bench:update-readme": "vpx bench/update-readme.ts",
-    "prepublishOnly": "vp up --latest && vpr format && vpr lint && vpr build && vp check --fix",
+    "prepublishOnly": "vp up --latest && vpr build && vp check --fix",
     "prepare": "vp config"
   },
   "devDependencies": {
