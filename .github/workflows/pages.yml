@@ -31,7 +31,7 @@ jobs:
           run-install: '{"args":["--frozen-lockfile"]}'
 
       - name: Build package (Include package files in the demo)
-        run: vpr pack
+        run: vpr build
 
       - uses: actions/configure-pages@v5
 

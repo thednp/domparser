@@ -1147,6 +1147,7 @@
         const options = {};
         if (parserType === "DomParser" && lenientInput.checked) options.lenient = true;
         if (parserType === "DomParser" && preserveInput.checked) options.preserveWhitespace = true;
+        if (decodeInput.checked) options.decodeEntities = true;
         return Object.keys(options).length ? options : undefined;
       }
 
@@ -1273,7 +1274,8 @@ ${repairHtml}
           }
 
           const outputMode = outputViewRadios.find((radio) => radio.checked)?.value || "html";
-          const tokensText = outputMode === "tokens" ? formatTokens(input.value, preserve) : "";
+          const tokensText =
+            outputMode === "tokens" ? formatTokens(input.value, preserve, decodeInput.checked) : "";
 
           render({
             parserType,
@@ -1317,7 +1319,7 @@ ${repairHtml}
         const parser = parsers[parserType](options);
         const modeLabel = `${parserType}${options?.lenient ? " · lenient" : ""}${
           options?.preserveWhitespace ? " · preserve whitespace" : ""
-        }`;
+        }${options?.decodeEntities ? " · decode entities" : ""}`;
         const rows = [];
         let failures = 0;
 
@@ -1361,6 +1363,10 @@ ${repairHtml}
         update();
       });
       preserveInput.addEventListener("change", () => {
+        clearResults();
+        update();
+      });
+      decodeInput.addEventListener("change", () => {
         clearResults();
         update();
       });
