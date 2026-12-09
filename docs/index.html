@@ -238,12 +238,13 @@
 
       @media (max-width: 960px) {
         .layout {
-          grid-template-columns: 1fr;
+          grid-template-columns: minmax(0, 1fr);
         }
       }
 
       .panel {
         display: grid;
+        min-width: 0;
         gap: 0.85rem;
         padding: 1.15rem;
         border: 1px solid var(--border);
@@ -255,6 +256,7 @@
 
       .panel-head {
         display: flex;
+        min-width: 0;
         flex-wrap: wrap;
         align-items: center;
         justify-content: space-between;
@@ -283,15 +285,24 @@
 
       .segmented {
         display: inline-flex;
+        min-width: 0;
+        max-width: 100%;
+        overflow-x: auto;
+        scrollbar-width: none;
         padding: 3px;
         border: 1px solid var(--border);
         border-radius: 999px;
         background: rgba(0, 0, 0, 0.25);
       }
 
+      .segmented::-webkit-scrollbar {
+        display: none;
+      }
+
       .segmented label {
         position: relative;
         display: inline-flex;
+        flex: 0 0 auto;
         align-items: center;
         gap: 0.35rem;
         padding: 0.4rem 0.85rem;
@@ -300,6 +311,7 @@
         font-size: 0.78rem;
         font-weight: 500;
         letter-spacing: 0.06em;
+        white-space: nowrap;
         cursor: pointer;
         transition:
           color 0.16s ease,
@@ -472,6 +484,8 @@
       .footer {
         margin-top: 2rem;
         padding-top: 1.25rem;
+        display: flex;
+        align-items: center;
         border-top: 1px solid var(--border);
         color: var(--muted);
         font-size: 0.78rem;
@@ -479,7 +493,7 @@
 
       .copyright {
         display: block;
-        margin-top: 0.5rem;
+        margin-left: auto;
       }
 
       .error-banner {
@@ -610,8 +624,87 @@
       }
 
       @media (max-width: 640px) {
+        .shell {
+          padding: 1rem 0.75rem 2.5rem;
+        }
+
+        .hero {
+          padding: 1.5rem 0 1rem;
+        }
+
+        .hero h1 {
+          font-size: clamp(1.9rem, 10vw, 2.6rem);
+        }
+
+        .panel {
+          padding: 0.9rem;
+          border-radius: 18px;
+          backdrop-filter: none;
+        }
+
+        .segmented {
+          flex-wrap: wrap;
+          overflow-x: visible;
+          border-radius: 18px;
+        }
+
+        .segmented label {
+          flex: 1 1 auto;
+          min-height: 44px;
+          justify-content: center;
+        }
+
+        /* the textContent view is hidden on small screens to keep the
+           output segmented control within the viewport */
+        .segmented label:has(> input[value="text"]) {
+          display: none;
+        }
+
+        .toggles {
+          gap: 0.35rem 0.9rem;
+        }
+
+        .toggle {
+          min-height: 44px;
+        }
+
+        .toggle input {
+          width: 20px;
+          height: 20px;
+        }
+
+        /* 16px keeps mobile browsers from zooming on focus */
+        input,
+        textarea {
+          font-size: 1rem;
+        }
+
+        textarea {
+          min-height: 220px;
+        }
+
+        pre {
+          max-height: 50vh;
+          font-size: 0.78rem;
+        }
+
+        .case,
+        .link {
+          min-height: 44px;
+        }
+
         .result {
           grid-template-columns: 1fr;
+        }
+
+        .footer {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0.35rem;
+        }
+
+        .copyright {
+          margin-left: 0;
         }
       }
 
@@ -828,18 +921,20 @@
       </section>
 
       <footer class="footer reveal">
-        Source and issues live on
-        <a href="https://github.com/thednp/domparser" target="_blank" rel="noreferrer">GitHub</a>.
-        Install from
-        <a href="https://www.npmjs.com/package/@thednp/domparser" target="_blank" rel="noreferrer"
-          >npm</a
-        >.
+        <p>
+          Source and issues live on
+          <a href="https://github.com/thednp/domparser" target="_blank" rel="noreferrer">GitHub</a>.
+          Install from
+          <a href="https://www.npmjs.com/package/@thednp/domparser" target="_blank" rel="noreferrer"
+            >npm</a
+          >.
+        </p>
         <span class="copyright">© 2026 thednp</span>
       </footer>
     </main>
 
     <script type="module">
-      import { Parser, DomParser, escape, tokenize } from "../src/index.ts";
+      import { Parser, DomParser, escape, tokenize } from "../dist/index.js";
 
       const parsers = {
         Parser,
