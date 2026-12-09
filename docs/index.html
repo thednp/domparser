@@ -317,6 +317,18 @@
         color: #10160a;
       }
 
+      .segmented label[hidden] {
+        display: none;
+      }
+
+      .toggle[hidden] {
+        display: none;
+      }
+
+      #query-output[hidden] {
+        display: none;
+      }
+
       .field {
         display: grid;
         gap: 0.35rem;
@@ -763,23 +775,23 @@
             <div class="segmented" role="radiogroup" aria-label="Output view">
               <label>
                 <input type="radio" name="output-view" value="html" checked />
-                HTML
+                <span class="view-name">HTML</span>
               </label>
               <label>
                 <input type="radio" name="output-view" value="inner" />
-                innerHTML
+                <span class="view-name">innerHTML</span>
               </label>
               <label>
                 <input type="radio" name="output-view" value="text" />
-                textContent
+                <span class="view-name">textContent</span>
               </label>
               <label>
                 <input type="radio" name="output-view" value="innerText" />
-                innerText
+                <span class="view-name">innerText</span>
               </label>
               <label>
                 <input type="radio" name="output-view" value="tokens" />
-                Tokens
+                <span class="view-name">Tokens</span>
               </label>
             </div>
             <div class="output-actions">
@@ -1286,12 +1298,31 @@ ${repairHtml}
       function syncOptionState() {
         const parserType = radios.find((radio) => radio.checked)?.value || "DomParser";
         const supported = parserType === "DomParser";
+        // DomParser-only controls are hidden entirely for the light Parser
+        lenientToggle.hidden = !supported;
+        preserveToggle.hidden = !supported;
+        queryOutput.hidden = !supported;
         lenientToggle.dataset.disabled = supported ? "false" : "true";
         lenientInput.disabled = !supported;
         if (!supported) lenientInput.checked = false;
         preserveToggle.dataset.disabled = supported ? "false" : "true";
         preserveInput.disabled = !supported;
         if (!supported) preserveInput.checked = false;
+
+        // the light Parser has no DOM API: only the JSON tree and the token
+        // stream make sense for it, the DomParser keeps every view
+        for (const radio of outputViewRadios) {
+          const labelEl = radio.parentElement;
+          const domOnly =
+            radio.value === "inner" || radio.value === "text" || radio.value === "innerText";
+          labelEl.hidden = !supported && domOnly;
+          if (radio.value === "html") {
+            labelEl.querySelector(".view-name").textContent = supported ? "HTML" : "JSON";
+          }
+          if (!supported && domOnly && radio.checked) {
+            outputViewRadios[0].checked = true;
+          }
+        }
       }
     </script>
   </body>
