@@ -19,6 +19,9 @@ export interface CompareResult {
 const FIXTURES_DIR = join(import.meta.dirname, "fixtures");
 const require = createRequire(import.meta.url);
 
+/** The version of the library under test. */
+export const CURRENT_VERSION: string = require("../package.json").version;
+
 export function loadFixture(name: string): string {
   return readFileSync(join(FIXTURES_DIR, name), "utf-8");
 }
@@ -129,7 +132,7 @@ export function formatOps(ops: number): string {
 
 export function printCompare(results: CompareResult[]) {
   console.log("\n" + "=".repeat(80));
-  console.log("BENCHMARK COMPARISON: v0.1.9 vs v0.2.1");
+  console.log(`BENCHMARK COMPARISON: v0.1.9 vs v${CURRENT_VERSION}`);
   console.log("=".repeat(80));
 
   for (const r of results) {
@@ -139,8 +142,8 @@ export function printCompare(results: CompareResult[]) {
     const pct = deltaPct.toFixed(1);
 
     console.log(`\n${r.fixture}`);
-    console.log(`  v0.1.9: ${formatMs(r.v01.ms)} (${formatOps(r.v01.ops)} ops)`);
-    console.log(`  v0.2.1: ${formatMs(r.v02.ms)} (${formatOps(r.v02.ops)} ops)`);
+    console.log(`  ${r.v01.name}: ${formatMs(r.v01.ms)} (${formatOps(r.v01.ops)} ops)`);
+    console.log(`  ${r.v02.name}: ${formatMs(r.v02.ms)} (${formatOps(r.v02.ops)} ops)`);
     console.log(`  ${arrow} ${speedup.toFixed(2)}x (${deltaPct > 0 ? "+" : ""}${pct}%)`);
   }
 

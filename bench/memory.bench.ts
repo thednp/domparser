@@ -1,4 +1,4 @@
-import { loadFixture, loadV01Parser, loadV02Parser } from "./utils.ts";
+import { CURRENT_VERSION, loadFixture, loadV01Parser, loadV02Parser } from "./utils.ts";
 
 const v01 = loadV01Parser();
 const v02 = loadV02Parser();
@@ -15,7 +15,7 @@ function formatMB(mb: number): string {
 }
 
 console.log("\n" + "=".repeat(80));
-console.log("MEMORY BENCHMARK: v0.1.9 vs v0.2.1");
+console.log(`MEMORY BENCHMARK: v0.1.9 vs v${CURRENT_VERSION}`);
 console.log("=".repeat(80));
 
 const fixtures = [
@@ -43,7 +43,7 @@ for (const { name, file } of fixtures) {
 
   console.log(`\n${name} (${html.length} bytes)`);
   console.log(`  v0.1.9 heap: ${formatMB(v01Used)}`);
-  console.log(`  v0.2.1 heap: ${formatMB(v02Used)}`);
+  console.log(`  v${CURRENT_VERSION} heap: ${formatMB(v02Used)}`);
   console.log(`  Ratio: ${ratio.toFixed(2)}x ${ratio > 1 ? "(less memory)" : "(more memory)"}`);
 
   // Keep references alive

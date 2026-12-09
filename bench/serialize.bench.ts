@@ -1,6 +1,7 @@
 import type { CompareResult } from "./utils.ts";
 import {
   benchSerialize,
+  CURRENT_VERSION,
   loadFixture,
   loadV01Parser,
   loadV02Parser,
@@ -28,7 +29,7 @@ for (const { name, file, iterations } of fixtures) {
   const v01Result = benchSerialize("v0.1.9", v01Doc, iterations);
 
   const v02Doc = v02.DomParser().parseFromString(html).root;
-  const v02Result = benchSerialize("v0.2.1", v02Doc, iterations);
+  const v02Result = benchSerialize(`v${CURRENT_VERSION}`, v02Doc, iterations);
 
   results.push({
     fixture: `serialize:${name}`,

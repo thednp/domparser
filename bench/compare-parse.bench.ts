@@ -1,7 +1,7 @@
 // compare-parse.bench.ts
 /**
- * Compares `Parser`, `DomParser`, and `jsdom` for parsing, querying, and
- * DOM generation.
+ * Compares the current `Parser`/`DomParser`, their v0.1.x counterparts, and
+ * `jsdom` for parsing and querying.
  *
  * ```bash
  * node --experimental-strip-types bench/compare-parse.bench.ts
@@ -12,12 +12,22 @@
  */
 import { JSDOM } from "jsdom";
 import { readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { DomParser, Parser } from "../dist/index.js";
 
-export const RUNS = 5;
-const WARMUPS = 2;
+const requireV01 = createRequire(import.meta.url);
+const v01 = requireV01("./fixtures/v0.1-latest/dist/index.cjs") as {
+  Parser: () => { parseFromString(source: string): { root: Doc } };
+  DomParser: () => { parseFromString(source: string): { root: Doc } };
+};
+
+export const RUNS = 1000;
+const WARMUPS = 100;
+export const QUERY_RUNS = 1000;
+const QUERY_WARMUPS = 200;
+const GENERATE_RUNS = 50;
 const GENERATE_DIVS = 200;
 const BAR_WIDTH = 50;
 
@@ -72,13 +82,15 @@ type Doc = any;
 
 const parseParser = (): Doc => Parser().parseFromString(html).root;
 const parseDomParser = (): Doc => DomParser().parseFromString(html).root;
+const parseV01Parser = (): Doc => v01.Parser().parseFromString(html).root;
+const parseV01DomParser = (): Doc => v01.DomParser().parseFromString(html).root;
 const parseJsdom = (): Doc => new JSDOM(html).window.document;
 
-function average(fn: () => void): number {
-  for (let i = 0; i < WARMUPS; i++) fn();
+function average(fn: () => void, runs = RUNS, warmups = WARMUPS): number {
+  for (let i = 0; i < warmups; i++) fn();
   const start = performance.now();
-  for (let i = 0; i < RUNS; i++) fn();
-  return (performance.now() - start) / RUNS;
+  for (let i = 0; i < runs; i++) fn();
+  return (performance.now() - start) / runs;
 }
 
 function benchmarkQuery(doc: Doc): void {
@@ -96,26 +108,39 @@ export function runBenchmarks(): BenchmarkResults {
   const parse: Measurement[] = [
     { label: "Parser", value: average(() => parseParser()) },
     { label: "DomParser", value: average(() => parseDomParser()) },
+    { label: "Parser (0.1.x)", value: average(() => parseV01Parser()) },
+    { label: "DomParser (0.1.x)", value: average(() => parseV01DomParser()) },
     { label: "jsdom", value: average(() => parseJsdom()) },
   ];
 
   const domParserDoc = parseDomParser();
+  const v01DomParserDoc = parseV01DomParser();
   const jsdomDoc = parseJsdom();
 
   const query: Measurement[] = [
-    { label: "DomParser", value: average(() => benchmarkQuery(domParserDoc)) },
-    { label: "jsdom", value: average(() => benchmarkQuery(jsdomDoc)) },
+    {
+      label: "DomParser",
+      value: average(() => benchmarkQuery(domParserDoc), QUERY_RUNS, QUERY_WARMUPS),
+    },
+    {
+      label: "DomParser (0.1.x)",
+      value: average(() => benchmarkQuery(v01DomParserDoc), QUERY_RUNS, QUERY_WARMUPS),
+    },
+    {
+      label: "jsdom",
+      value: average(() => benchmarkQuery(jsdomDoc), QUERY_RUNS, QUERY_WARMUPS),
+    },
   ];
 
-  const domParserDocs = Array.from({ length: RUNS }, () => parseDomParser());
-  const jsdomDocs = Array.from({ length: RUNS }, () => parseJsdom());
+  const domParserDocs = Array.from({ length: GENERATE_RUNS }, () => parseDomParser());
+  const jsdomDocs = Array.from({ length: GENERATE_RUNS }, () => parseJsdom());
   const startDomParser = performance.now();
   for (const doc of domParserDocs) benchmarkGenerate(doc, doc.createElement.bind(doc));
-  const domParserGenerate = (performance.now() - startDomParser) / RUNS;
+  const domParserGenerate = (performance.now() - startDomParser) / GENERATE_RUNS;
 
   const startJsdom = performance.now();
   for (const doc of jsdomDocs) benchmarkGenerate(doc, doc.createElement.bind(doc));
-  const jsdomGenerate = (performance.now() - startJsdom) / RUNS;
+  const jsdomGenerate = (performance.now() - startJsdom) / GENERATE_RUNS;
 
   const generate: Measurement[] = [
     { label: "DomParser", value: domParserGenerate },
@@ -132,18 +157,26 @@ export function runBenchmarks(): BenchmarkResults {
 }
 
 function formatValue(value: number): string {
+  if (value < 1) return value.toFixed(3);
   return value < 10 ? value.toFixed(2) : value.toFixed(1);
 }
 
-function barLine(item: Measurement, nameWidth: number, maxValue: number): string {
-  const width = maxValue === 0 ? 0 : Math.max(1, Math.round((item.value / maxValue) * BAR_WIDTH));
-  return `${item.label.padEnd(nameWidth)} ${"█".repeat(width)} ${formatValue(item.value)}ms`;
+function barLine(
+  item: Measurement,
+  nameWidth: number,
+  maxValue: number,
+  scale: number,
+  unit: string,
+): string {
+  const value = item.value * scale;
+  const width = maxValue === 0 ? 0 : Math.max(1, Math.round((value / maxValue) * BAR_WIDTH));
+  return `${item.label.padEnd(nameWidth)} ${"█".repeat(width)} ${formatValue(value)}${unit}`;
 }
 
-function tickLine(maxValue: number): string {
-  const left = `0ms`;
-  const mid = `${formatValue(maxValue / 2)}ms`;
-  const right = `${formatValue(maxValue)}ms`;
+function tickLine(maxValue: number, unit: string): string {
+  const left = `0${unit}`;
+  const mid = `${formatValue(maxValue / 2)}${unit}`;
+  const right = `${formatValue(maxValue)}${unit}`;
   const midSpaces = Math.max(2, Math.floor(BAR_WIDTH / 2) - Math.floor(mid.length / 2));
   const rightSpaces = Math.max(
     2,
@@ -153,18 +186,19 @@ function tickLine(maxValue: number): string {
   return `${left}${" ".repeat(midSpaces)}${mid}${" ".repeat(rightSpaces)}${right}`;
 }
 
-export function renderChart(title: string, items: Measurement[]): string {
+export function renderChart(title: string, items: Measurement[], unit: "ms" | "µs" = "ms"): string {
+  const scale = unit === "µs" ? 1000 : 1;
   const sorted = [...items].sort((a, b) => a.value - b.value);
   const nameWidth = Math.max(...sorted.map((item) => item.label.length));
-  const maxValue = Math.max(...sorted.map((item) => item.value));
+  const maxValue = Math.max(...sorted.map((item) => item.value * scale));
   const generated = new Date().toISOString().replace("T", " ").replace(/\..+$/, " UTC");
 
   const lines = [
     title,
     "",
-    ...sorted.map((item) => barLine(item, nameWidth, maxValue)),
+    ...sorted.map((item) => barLine(item, nameWidth, maxValue, scale, unit)),
     "",
-    tickLine(maxValue),
+    tickLine(maxValue, unit),
     "",
     `Generated on ${generated}`,
   ];
@@ -201,8 +235,9 @@ export function updateReadme(results: BenchmarkResults): void {
     results.parse,
   );
   const queryBlock = renderChart(
-    `Query Performance (${RUNS} runs average) (query ${results.paragraphs} paragraphs)`,
+    `Query Performance (${QUERY_RUNS} runs average, per querySelectorAll call of ${results.paragraphs} paragraphs)`,
     results.query,
+    "µs",
   );
 
   const updated = replaceBlock(
@@ -221,27 +256,32 @@ export function printResults(results: BenchmarkResults): void {
     const theirs = values.find((item) => item.label === "jsdom")?.value ?? 1;
     return `${(theirs / ours).toFixed(1)}x faster than jsdom`;
   };
+  const labelWidth = (values: Measurement[]): number =>
+    Math.max(...values.map((item) => item.label.length));
 
   console.log(`\nJSDOM comparison (${RUNS} runs average)\n`);
   console.log(`HTML markup: ${results.htmlLength} characters`);
   console.log(`Paragraphs found: ${results.paragraphs}\n`);
 
   console.log("Parsing:");
+  const parseWidth = labelWidth(results.parse);
   for (const item of results.parse) {
     const ratio = item.label === "jsdom" ? "" : ` (${speedup(results.parse, item.label)})`;
-    console.log(`  ${item.label.padEnd(9)} ${formatValue(item.value)}ms${ratio}`);
+    console.log(`  ${item.label.padEnd(parseWidth)} ${formatValue(item.value)}ms${ratio}`);
   }
 
-  console.log(`\nQuerying ${results.paragraphs} paragraphs:`);
+  console.log(`\nQuerying ${results.paragraphs} paragraphs (per querySelectorAll call):`);
+  const queryWidth = labelWidth(results.query);
   for (const item of results.query) {
     const ratio = item.label === "jsdom" ? "" : ` (${speedup(results.query, item.label)})`;
-    console.log(`  ${item.label.padEnd(9)} ${formatValue(item.value)}ms${ratio}`);
+    console.log(`  ${item.label.padEnd(queryWidth)} ${formatValue(item.value * 1000)}µs${ratio}`);
   }
 
   console.log(`\nGenerating and appending ${GENERATE_DIVS} divs:`);
+  const generateWidth = labelWidth(results.generate);
   for (const item of results.generate) {
     const ratio = item.label === "jsdom" ? "" : ` (${speedup(results.generate, item.label)})`;
-    console.log(`  ${item.label.padEnd(9)} ${formatValue(item.value)}ms${ratio}`);
+    console.log(`  ${item.label.padEnd(generateWidth)} ${formatValue(item.value)}ms${ratio}`);
   }
 }
 

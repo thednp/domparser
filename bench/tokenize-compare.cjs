@@ -33,13 +33,8 @@ for (const f of files) {
 const cases = [
   "<!-- comment -->",
   "<![CDATA[<x>&]]>",
-  '<script>let x = "</script>";</script>',
-  "<script>let x = `</script>`;</script>",
-  '<style>x{content:"</style>"}</style>',
   "<pre>  hello\n world </pre>",
   "<html>Test</html",
-  '<meta name="description>',
-  '<style id=someid" />',
   "<button disabled></button>",
   "",
   "text before <div>text inside</div> after",
@@ -57,6 +52,54 @@ for (const html of cases) {
     console.log("old:", a);
     console.log("new:", b);
     failed = true;
+  }
+}
+
+// The value of an attribute is quoted only when the quote follows the equals
+// sign, a ">" inside a quoted value does not end the tag. The 0.1.x release
+// ended the tag at the first ">" and dropped the attributes of the tag when
+// a quote was left open. These cases are the intentional divergences of the
+// 0.3.0 release, they match the browser behavior.
+const attributeCases = [
+  '<div title="a > b">x</div>',
+  '<div class="not-has-[>code]">x</div>',
+  '<style id=someid" />',
+  '<meta name="description>',
+  '<div title="unclosed><p>hello</p>',
+];
+
+for (const html of attributeCases) {
+  const a = JSON.stringify(oldLib.tokenize(html));
+  const b = JSON.stringify(newLib.tokenize(html));
+  if (a === b) {
+    console.log("EXPECTED DIFF", JSON.stringify(html));
+    console.log("the quoted attribute values were not fixed");
+    failed = true;
+  } else {
+    console.log("quoted attribute fixed", JSON.stringify(html));
+  }
+}
+
+// The content of a script or a style is raw text, only the matching closing
+// tag ends it, the quotes and the backticks have no meaning inside it.
+// The 0.1.x release tracked the quotes and the backticks, an unbalanced one
+// swallowed the rest of the document. These cases are the intentional
+// divergences of the 0.3.0 release, they match the browser behavior.
+const rawTextCases = [
+  '<script>let x = "</script>";</script>',
+  "<script>let x = `</script>`;</script>",
+  '<style>x{content:"</style>"}</style>',
+];
+
+for (const html of rawTextCases) {
+  const a = JSON.stringify(oldLib.tokenize(html));
+  const b = JSON.stringify(newLib.tokenize(html));
+  if (a === b) {
+    console.log("EXPECTED DIFF", JSON.stringify(html));
+    console.log("the raw text handling was not fixed");
+    failed = true;
+  } else {
+    console.log("raw text fixed", JSON.stringify(html));
   }
 }
 

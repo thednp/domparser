@@ -1,5 +1,12 @@
 import type { CompareResult } from "./utils.ts";
-import { benchQuery, loadFixture, loadV01Parser, loadV02Parser, printCompare } from "./utils.ts";
+import {
+  benchQuery,
+  CURRENT_VERSION,
+  loadFixture,
+  loadV01Parser,
+  loadV02Parser,
+  printCompare,
+} from "./utils.ts";
 
 const v01 = loadV01Parser();
 const v02 = loadV02Parser();
@@ -40,7 +47,7 @@ for (const { name, file } of fixtures) {
   const v01Result = benchQuery("v0.1.9", v01Doc, selectors, iterations);
 
   const v02Doc = v02.DomParser().parseFromString(html).root;
-  const v02Result = benchQuery("v0.2.1", v02Doc, selectors, iterations);
+  const v02Result = benchQuery(`v${CURRENT_VERSION}`, v02Doc, selectors, iterations);
 
   results.push({
     fixture: `query:${name}`,

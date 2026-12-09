@@ -1,5 +1,12 @@
 import type { CompareResult } from "./utils.ts";
-import { benchParse, loadFixture, loadV01Parser, loadV02Parser, printCompare } from "./utils.ts";
+import {
+  benchParse,
+  CURRENT_VERSION,
+  loadFixture,
+  loadV01Parser,
+  loadV02Parser,
+  printCompare,
+} from "./utils.ts";
 
 const v01 = loadV01Parser();
 const v02 = loadV02Parser();
@@ -23,7 +30,7 @@ for (const { name, file, iterations } of fixtures) {
   const v01Result = benchParse("v0.1.9", v01Parser, html, iterations);
 
   const v02Parser = v02.Parser();
-  const v02Result = benchParse("v0.2.1", v02Parser, html, iterations);
+  const v02Result = benchParse(`v${CURRENT_VERSION}`, v02Parser, html, iterations);
 
   results.push({
     fixture: `parse:${name}`,
@@ -43,7 +50,7 @@ for (const { name, file, iterations } of fixtures) {
   const v01Result = benchParse("v0.1.9-DomParser", v01Dom, html, iterations);
 
   const v02Dom = v02.DomParser();
-  const v02Result = benchParse("v0.2.1-DomParser", v02Dom, html, iterations);
+  const v02Result = benchParse(`v${CURRENT_VERSION}-DomParser`, v02Dom, html, iterations);
 
   results.push({
     fixture: `domparse:${name}`,
