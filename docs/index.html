@@ -355,6 +355,22 @@
         cursor: not-allowed;
       }
 
+      .toggles {
+        display: inline-flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+      }
+
+      .toggles .toggle {
+        margin-top: 0;
+      }
+
+      .output-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+      }
+
       #query-wrap.hidden {
         display: none;
       }
@@ -447,6 +463,11 @@
         border-top: 1px solid var(--border);
         color: var(--muted);
         font-size: 0.78rem;
+      }
+
+      .copyright {
+        display: block;
+        margin-top: 0.5rem;
       }
 
       .error-banner {
@@ -675,10 +696,16 @@
                 DomParser
               </label>
             </div>
-            <label class="toggle" id="lenient-toggle" data-disabled="true">
-              <input type="checkbox" id="lenient" name="lenient" />
-              Lenient mode
-            </label>
+            <div class="toggles">
+              <label class="toggle" id="lenient-toggle" data-disabled="true">
+                <input type="checkbox" id="lenient" name="lenient" />
+                Lenient mode
+              </label>
+              <label class="toggle" id="preserve-toggle" data-disabled="true">
+                <input type="checkbox" id="preserve-whitespace" name="preserve-whitespace" />
+                Preserve whitespace
+              </label>
+            </div>
           </div>
 
           <label class="field" for="input"> Paste HTML in Here </label>
@@ -733,17 +760,42 @@
         <div class="panel">
           <div class="panel-head">
             <h2 class="panel-title">Output</h2>
-            <span class="chip">live</span>
+            <div class="segmented" role="radiogroup" aria-label="Output view">
+              <label>
+                <input type="radio" name="output-view" value="html" checked />
+                HTML
+              </label>
+              <label>
+                <input type="radio" name="output-view" value="inner" />
+                innerHTML
+              </label>
+              <label>
+                <input type="radio" name="output-view" value="text" />
+                textContent
+              </label>
+              <label>
+                <input type="radio" name="output-view" value="innerText" />
+                innerText
+              </label>
+              <label>
+                <input type="radio" name="output-view" value="tokens" />
+                Tokens
+              </label>
+            </div>
+            <div class="output-actions">
+              <span class="chip">live</span>
+              <button class="link" id="copy-output" type="button">Copy</button>
+            </div>
           </div>
 
           <output id="output" aria-live="polite"></output>
 
-          <div class="error-banner" id="error" hidden></div>
+          <div class="error-banner" id="error" role="alert" hidden></div>
 
           <output id="query-output" aria-live="polite"></output>
 
           <span class="field" id="serialized-label"> Serialized Output </span>
-          <pre id="code"></pre>
+          <pre id="code" aria-labelledby="serialized-label"></pre>
         </div>
       </section>
 
@@ -771,11 +823,12 @@
         <a href="https://www.npmjs.com/package/@thednp/domparser" target="_blank" rel="noreferrer"
           >npm</a
         >.
+        <span class="copyright">© 2026 thednp</span>
       </footer>
     </main>
 
     <script type="module">
-      import { Parser, DomParser, escape } from "../src/index.ts";
+      import { Parser, DomParser, escape, tokenize } from "../src/index.ts";
 
       const parsers = {
         Parser,
@@ -796,6 +849,11 @@
       const runAllButton = document.getElementById("run-all");
       const lenientInput = document.getElementById("lenient");
       const lenientToggle = document.getElementById("lenient-toggle");
+      const preserveInput = document.getElementById("preserve-whitespace");
+      const preserveToggle = document.getElementById("preserve-toggle");
+      const outputViewRadios = Array.from(document.getElementsByName("output-view"));
+      const copyButton = document.getElementById("copy-output");
+      let currentOutputText = "";
 
       const STRESS_CASES = [
         {
@@ -957,18 +1015,91 @@
         errorBanner.innerHTML = "";
       }
 
-      function render({ parserType, doc, tags, components, elapsed, queryMatches, repairs }) {
+      function countNodes(rootNode) {
+        let count = 0;
+        const stack = [...(rootNode?.children || [])];
+        while (stack.length) {
+          const current = stack.pop();
+          count += 1;
+          if (current.children) stack.push(...current.children);
+        }
+        return count;
+      }
+
+      function formatTokens(source, preserve) {
+        const tokens = tokenize(source, { preserveWhitespace: preserve });
+        if (!tokens.length) return "[]";
+        return tokens
+          .map((token) => {
+            const value = JSON.stringify(token.value);
+            const shown = value.length > 90 ? value.slice(0, 90) + "…" : value;
+            return `${token.tokenType.padEnd(7)} ${token.isSC ? "(self-closing) " : ""}${shown}`;
+          })
+          .join("\n");
+      }
+
+      function parserOptions(parserType) {
+        const options = {};
+        if (parserType === "DomParser" && lenientInput.checked) options.lenient = true;
+        if (parserType === "DomParser" && preserveInput.checked) options.preserveWhitespace = true;
+        return Object.keys(options).length ? options : undefined;
+      }
+
+      function clearResults() {
+        resultsBox.innerHTML = "";
+        for (const item of casesGrid.children) delete item.dataset.state;
+      }
+
+      function render({
+        parserType,
+        doc,
+        tags,
+        components,
+        elapsed,
+        queryMatches,
+        repairs,
+        outputMode,
+        tokensText,
+      }) {
         const safeTags = tags.map((tag) => escape(tag)).join(", ");
         const safeComponents = components.length
           ? components.map((component) => escape(component)).join(", ")
           : "none";
         const hasDomApi = parserType === "DomParser";
-        const serialized = hasDomApi
-          ? (doc?.documentElement?.outerHTML ?? "No <html> element found.")
-          : "Parser doesn't provide DOM API";
+        const target = hasDomApi ? (doc?.documentElement ?? doc?.children?.[0]) : null;
+        const viewLabels = {
+          html: "Serialized Output",
+          inner: "documentElement.innerHTML",
+          text: "documentElement.textContent",
+          innerText: "documentElement.innerText",
+          tokens: "Tokens",
+        };
 
+        let serialized;
+        if (outputMode === "tokens") {
+          serialized = tokensText;
+        } else if (!hasDomApi) {
+          serialized = JSON.stringify(doc, null, 2);
+        } else if (!target) {
+          serialized = "No element found.";
+        } else if (outputMode === "inner") {
+          serialized = target.innerHTML;
+        } else if (outputMode === "text") {
+          serialized = target.textContent;
+        } else if (outputMode === "innerText") {
+          serialized = target.innerText;
+        } else {
+          serialized = target.outerHTML;
+        }
+
+        currentOutputText = serialized;
         pre.innerText = serialized;
-        serializedLabel.innerText = hasDomApi ? "Serialized Output" : "Parser Output";
+        serializedLabel.innerText =
+          outputMode === "tokens"
+            ? viewLabels.tokens
+            : !hasDomApi
+              ? "Parser Output (JSON)"
+              : viewLabels[outputMode];
 
         queryWrap.classList.toggle("hidden", !hasDomApi);
 
@@ -990,14 +1121,17 @@ ${safeMatches.map((m) => `<p>${m}</p>`).join("")}
           repairs && repairs.length
             ? `<p><b>Repairs</b>: ${repairs.length}</p>
 ${repairs
-  .slice(0, 5)
+  .slice(0, 10)
   .map((repair) => `<p>${escape(repair.type)}: ${escape(repair.tag || "")}</p>`)
-  .join("")}`
+  .join("")}${repairs.length > 10 ? `<p>… (+${repairs.length - 10} more)</p>` : ""}`
             : "";
+
+        const elementCount = hasDomApi ? (doc?.all?.length ?? 0) : countNodes(doc);
 
         output.innerHTML = `
 <p><b>Parser</b>: ${parserType}</p>
 <p><b>Parse time</b>: ${elapsed.toFixed(2)}ms</p>
+<p><b>Elements</b>: ${elementCount}</p>
 <p><b>Tags</b>: ${safeTags || "none"}</p>
 <p><b>Components</b>: ${safeComponents}</p>
 ${repairHtml}
@@ -1006,7 +1140,8 @@ ${repairHtml}
 
       const update = debounce(() => {
         const parserType = radios.find((radio) => radio.checked)?.value || "DomParser";
-        const lenient = parserType === "DomParser" && lenientInput.checked;
+        const options = parserOptions(parserType);
+        const preserve = parserType === "DomParser" && preserveInput.checked;
         const started = performance.now();
         try {
           const {
@@ -1014,9 +1149,7 @@ ${repairHtml}
             components,
             tags,
             repairs,
-          } = parsers[parserType](lenient ? { lenient: true } : undefined).parseFromString(
-            input.value,
-          );
+          } = parsers[parserType](options).parseFromString(input.value);
           const elapsed = performance.now() - started;
           clearError();
 
@@ -1035,7 +1168,20 @@ ${repairHtml}
             }
           }
 
-          render({ parserType, doc, tags, components, elapsed, queryMatches, repairs });
+          const outputMode = outputViewRadios.find((radio) => radio.checked)?.value || "html";
+          const tokensText = outputMode === "tokens" ? formatTokens(input.value, preserve) : "";
+
+          render({
+            parserType,
+            doc,
+            tags,
+            components,
+            elapsed,
+            queryMatches,
+            repairs,
+            outputMode,
+            tokensText,
+          });
         } catch (error) {
           showError(error);
         }
@@ -1063,8 +1209,11 @@ ${repairHtml}
 
       function runAllCases() {
         const parserType = radios.find((radio) => radio.checked)?.value || "DomParser";
-        const lenient = parserType === "DomParser" && lenientInput.checked;
-        const parser = parsers[parserType](lenient ? { lenient: true } : undefined);
+        const options = parserOptions(parserType);
+        const parser = parsers[parserType](options);
+        const modeLabel = `${parserType}${options?.lenient ? " · lenient" : ""}${
+          options?.preserveWhitespace ? " · preserve whitespace" : ""
+        }`;
         const rows = [];
         let failures = 0;
 
@@ -1089,7 +1238,7 @@ ${repairHtml}
 
         resultsBox.innerHTML =
           `<div class="result" data-state="${failures ? "error" : "ok"}"><b>${escape(
-            parserType,
+            modeLabel,
           )}</b><span>${STRESS_CASES.length - failures}/${STRESS_CASES.length} parsed without an error</span></div>` +
           rows.join("");
       }
@@ -1098,22 +1247,51 @@ ${repairHtml}
       query.addEventListener("input", update);
       radios.forEach((radio) =>
         radio.addEventListener("change", () => {
-          syncLenientState();
+          syncOptionState();
+          clearResults();
           update();
         }),
       );
-      lenientInput.addEventListener("change", update);
+      lenientInput.addEventListener("change", () => {
+        clearResults();
+        update();
+      });
+      preserveInput.addEventListener("change", () => {
+        clearResults();
+        update();
+      });
+      outputViewRadios.forEach((radio) => radio.addEventListener("change", update));
+      copyButton.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(currentOutputText);
+        } catch {
+          const area = document.createElement("textarea");
+          area.value = currentOutputText;
+          document.body.append(area);
+          area.select();
+          document.execCommand("copy");
+          area.remove();
+        }
+        const original = copyButton.textContent;
+        copyButton.textContent = "Copied";
+        setTimeout(() => {
+          copyButton.textContent = original;
+        }, 1200);
+      });
       runAllButton.addEventListener("click", runAllCases);
       buildCases();
-      syncLenientState();
+      syncOptionState();
       update();
 
-      function syncLenientState() {
+      function syncOptionState() {
         const parserType = radios.find((radio) => radio.checked)?.value || "DomParser";
         const supported = parserType === "DomParser";
         lenientToggle.dataset.disabled = supported ? "false" : "true";
         lenientInput.disabled = !supported;
         if (!supported) lenientInput.checked = false;
+        preserveToggle.dataset.disabled = supported ? "false" : "true";
+        preserveInput.disabled = !supported;
+        if (!supported) preserveInput.checked = false;
       }
     </script>
   </body>
