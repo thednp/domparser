@@ -1,6 +1,6 @@
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-const require_prototype = require("./prototype-BtPb4mNC.cjs");
-const require_util = require("./util-9jOzYhiJ.cjs");
+const require_prototype = require("./prototype-Dc3tKMIK.cjs");
+const require_util = require("./util-Ceg_aici.cjs");
 // src/parts/dom-parser.ts
 /**
 * The maximum number of repair warnings written to the console per parse,
@@ -60,10 +60,13 @@ const DomParser = (config) => {
 	let unsafeTags = /* @__PURE__ */ new Set();
 	let unsafeTagDepth = 0;
 	let unsafeAttrs = /* @__PURE__ */ new Set();
-	const { filterTags, filterAttrs, onNodeCallback, lenient, onRepair, preserveWhitespace } = config || {};
+	const { filterTags, filterAttrs, onNodeCallback, lenient, onRepair, preserveWhitespace, decodeEntities } = config || {};
 	if (filterTags?.length) unsafeTags = new Set(filterTags.map(require_util.toLowerCase));
 	if (filterAttrs?.length) unsafeAttrs = new Set(filterAttrs.map(require_util.toLowerCase));
-	const getAttrOptions = { unsafeAttrs };
+	const getAttrOptions = {
+		unsafeAttrs,
+		decodeEntities
+	};
 	return { parseFromString(htmlString) {
 		if (htmlString && typeof htmlString !== "string") throw new Error(`${require_util.DOM_ERROR} 1st parameter is not a string.`);
 		const root = require_prototype.createDocument();
@@ -80,7 +83,10 @@ const DomParser = (config) => {
 		const tagDepths = [];
 		const components = /* @__PURE__ */ new Set();
 		const tags = /* @__PURE__ */ new Set();
-		const tokens = require_util.tokenize(htmlString, { preserveWhitespace });
+		const tokens = require_util.tokenize(htmlString, {
+			preserveWhitespace,
+			decodeEntities
+		});
 		const tLen = tokens.length;
 		let newNode;
 		let warnings = 0;

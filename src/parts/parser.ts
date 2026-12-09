@@ -1,5 +1,12 @@
 // parser.ts
-import type { CommentLike, NodeLike, ParseResult, RootLike, TextLike } from "./types.d.ts";
+import type {
+  CommentLike,
+  NodeLike,
+  ParserOptions,
+  ParseResult,
+  RootLike,
+  TextLike,
+} from "./types.d.ts";
 import { getBaseAttributes, getTagCase, getTagName, selfClosingTags, tokenize } from "./util.ts";
 
 /**
@@ -19,7 +26,8 @@ import { getBaseAttributes, getTagCase, getTagName, selfClosingTags, tokenize } 
  *
  * @returns The result of the parser.
  */
-export function Parser() {
+export function Parser(options: ParserOptions = {}) {
+  const { decodeEntities = false, preserveWhitespace = false } = options;
   return {
     parseFromString(htmlString?: string): ParseResult {
       const root: RootLike = { nodeName: "#document", children: [] };
@@ -28,7 +36,7 @@ export function Parser() {
       const stack: (RootLike | NodeLike)[] = [root];
       const components = new Set<string>();
       const tags = new Set<string>();
-      const tokens = tokenize(htmlString);
+      const tokens = tokenize(htmlString, { decodeEntities, preserveWhitespace });
       const tLen = tokens.length;
 
       for (let i = 0; i < tLen; i += 1) {
@@ -63,7 +71,7 @@ export function Parser() {
           const node: NodeLike = {
             tagName,
             nodeName,
-            attributes: getBaseAttributes(value),
+            attributes: getBaseAttributes(value, decodeEntities),
             children: [],
           };
 

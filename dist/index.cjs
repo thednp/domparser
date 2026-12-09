@@ -1,6 +1,6 @@
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-const require_util = require("./util-9jOzYhiJ.cjs");
-const require_prototype = require("./prototype-BtPb4mNC.cjs");
+const require_util = require("./util-Ceg_aici.cjs");
+const require_prototype = require("./prototype-Dc3tKMIK.cjs");
 const require_parser = require("./parser.cjs");
 const require_dom_parser = require("./dom-parser.cjs");
 // src/index.ts
@@ -14,6 +14,7 @@ exports.createBasicNode = require_prototype.createBasicNode;
 exports.createDocument = require_prototype.createDocument;
 exports.createElement = require_prototype.createElement;
 exports.createNode = require_prototype.createNode;
+exports.decodeEntities = require_util.decodeEntities;
 exports.defineProperties = require_util.defineProperties;
 exports.defineProperty = require_util.defineProperty;
 exports.endsWith = require_util.endsWith;

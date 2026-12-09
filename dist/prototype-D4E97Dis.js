@@ -1,4 +1,4 @@
-import { C as trim, _ as isTag, a as defineProperty, b as toLowerCase, h as isPrimitive, i as defineProperties, m as isObj, n as DOM_ERROR, o as endsWith, p as isNode, v as selfClosingTags, x as toUpperCase, y as startsWith } from "./util-DB00r95q.js";
+import { S as toUpperCase, a as defineProperties, b as startsWith, g as isPrimitive, h as isObj, m as isNode, n as DOM_ERROR, o as defineProperty, s as endsWith, v as isTag, w as trim, x as toLowerCase, y as selfClosingTags } from "./util-DAXAxFUn.js";
 // src/parts/selectors.ts
 /**
 * Create a selector cache to help improve `match` based queries
@@ -931,4 +931,4 @@ function createElement(tagName, first, ...args) {
 const createDocument = () => createNode.call(null, "#document");
 export { matchesSelector as a, createNode as i, createDocument as n, selectorCache as o, createElement as r, createBasicNode as t };
 
-//# sourceMappingURL=prototype-CBT1LU3g.js.map
+//# sourceMappingURL=prototype-D4E97Dis.js.map

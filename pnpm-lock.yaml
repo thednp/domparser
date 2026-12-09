@@ -20,6 +20,10 @@ overrides:
 importers:
 
   .:
+    dependencies:
+      '@thednp/domparser':
+        specifier: 'link:'
+        version: 'link:'
     devDependencies:
       '@types/jsdom':
         specifier: ^30.0.0

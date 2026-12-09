@@ -122,22 +122,32 @@ type MaybeChildNode = ChildNode | string | number;
 /**
  * Represents the root document node
  */
-type RootNode = Omit<NodeAPI, "nodeName" | "ownerDocument"> & Omit<ElementAPI, "attributes" | "tagName"> & {
-  nodeName: "#document";
-  charset?: string;
-  doctype?: string;
-  readonly all: DOMNode[];
-  readonly documentElement: DOMNode | undefined;
-  readonly head: DOMNode | undefined;
-  readonly body: DOMNode | undefined;
-  register: (node: DOMNode) => void;
-  deregister: (node: DOMNode) => void;
-  getElementById: (id: string) => DOMNode | null;
-  createElement: (tagName: TagNames, first?: MaybeChildNode | NodeLikeAttributes, ...childNodes: MaybeChildNode[]) => DOMNode;
-  createElementNS: (namespace: string, tagName: keyof SVGElementTagNameMap, first?: MaybeChildNode | NodeLikeAttributes, ...childNodes: MaybeChildNode[]) => DOMNode;
-  createComment: (value: string) => CommentNode;
-  createTextNode: (value: string) => TextNode;
-};
+type RootNode = Omit<NodeAPI, "nodeName" | "ownerDocument"> &
+  Omit<ElementAPI, "attributes" | "tagName"> & {
+    nodeName: "#document";
+    charset?: string;
+    doctype?: string;
+    readonly all: DOMNode[];
+    readonly documentElement: DOMNode | undefined;
+    readonly head: DOMNode | undefined;
+    readonly body: DOMNode | undefined;
+    register: (node: DOMNode) => void;
+    deregister: (node: DOMNode) => void;
+    getElementById: (id: string) => DOMNode | null;
+    createElement: (
+      tagName: TagNames,
+      first?: MaybeChildNode | NodeLikeAttributes,
+      ...childNodes: MaybeChildNode[]
+    ) => DOMNode;
+    createElementNS: (
+      namespace: string,
+      tagName: keyof SVGElementTagNameMap,
+      first?: MaybeChildNode | NodeLikeAttributes,
+      ...childNodes: MaybeChildNode[]
+    ) => DOMNode;
+    createComment: (value: string) => CommentNode;
+    createTextNode: (value: string) => TextNode;
+  };
 /**
  * Represents a lighter root document node
  */
@@ -165,6 +175,14 @@ interface TokenizerOptions {
    * Default: `false`, which keeps the token output compact.
    */
   preserveWhitespace?: boolean;
+  /**
+   * Decode the character references of the text tokens: the named XML
+   * entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) and the numeric
+   * references (decimal and hexadecimal). The content of script and style
+   * elements is raw text and is not decoded.
+   * Default: `false`, the references are passed through as they are.
+   */
+  decodeEntities?: boolean;
 }
 type TextToken = {
   tokenType: "text" | "comment";
@@ -209,6 +227,23 @@ type DomParserOptions = {
    * Default: `false`, which keeps the tree compact.
    */
   preserveWhitespace: boolean;
+  /**
+   * Decode the character references of the text nodes and the attribute
+   * values: the named XML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`,
+   * `&apos;`) and the numeric references (decimal and hexadecimal). The
+   * content of script and style elements is raw text and is not decoded.
+   * Default: `false`, the references are passed through as they are.
+   */
+  decodeEntities: boolean;
+};
+/**
+ * Lightweight Parser configuration options
+ */
+type ParserOptions = {
+  /** Decode the character references of the text nodes and the attribute values. Default: `false`. */
+  decodeEntities?: boolean;
+  /** Keep the original whitespace of the text nodes. Default: `false`. */
+  preserveWhitespace?: boolean;
 };
 /**
  * Parser result containing the simplidied DOM tree
@@ -253,9 +288,44 @@ type DOMNodeAttributes = Map<string, string>;
  */
 type GetAttributesOptions = {
   unsafeAttrs: Set<string>;
+  /** Decode the character references of the attribute values. Default: `false`. */
+  decodeEntities?: boolean;
 };
 /**
  * Selector match function
  */
 type MatchFunction = (node: DOMNode) => boolean;
-export { TextToken as A, RootNode as C, TextLike as D, TagNames as E, TextNode as O, RootLike as S, TagAttr as T, MaybeChildNodeList as _, CommentLike as a, NodeLikeAttributes as b, DOMNodeAttributes as c, DomParserResult as d, ElementAPI as f, MaybeChildNode as g, MatchFunction as h, ChildNodeList as i, TokenizerOptions as j, TextOrComment as k, DomParserOptions as l, HTMLToken as m, ChildLike as n, CommentNode as o, GetAttributesOptions as p, ChildNode as r, DOMNode as s, ChildElementList as t, DomParserRepair as u, NodeAPI as v, SelectorPart as w, ParseResult as x, NodeLike as y };
+export {
+  TextOrComment as A,
+  RootLike as C,
+  TagNames as D,
+  TagAttr as E,
+  TokenizerOptions as M,
+  TextLike as O,
+  ParserOptions as S,
+  SelectorPart as T,
+  MaybeChildNodeList as _,
+  CommentLike as a,
+  NodeLikeAttributes as b,
+  DOMNodeAttributes as c,
+  DomParserResult as d,
+  ElementAPI as f,
+  MaybeChildNode as g,
+  MatchFunction as h,
+  ChildNodeList as i,
+  TextToken as j,
+  TextNode as k,
+  DomParserOptions as l,
+  HTMLToken as m,
+  ChildLike as n,
+  CommentNode as o,
+  GetAttributesOptions as p,
+  ChildNode as r,
+  DOMNode as s,
+  ChildElementList as t,
+  DomParserRepair as u,
+  NodeAPI as v,
+  RootNode as w,
+  ParseResult as x,
+  NodeLike as y,
+};

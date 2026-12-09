@@ -804,6 +804,10 @@
                 <input type="checkbox" id="preserve-whitespace" name="preserve-whitespace" />
                 Preserve whitespace
               </label>
+              <label class="toggle" id="decode-toggle">
+                <input type="checkbox" id="decode-entities" name="decode-entities" />
+                Decode entities
+              </label>
             </div>
           </div>
 
@@ -928,7 +932,7 @@
     </main>
 
     <script type="module">
-      import { Parser, DomParser, escape, tokenize } from "../dist/index.js";
+      import { Parser, DomParser, escape, tokenize } from "./dist/index.js";
 
       const parsers = {
         Parser,
@@ -951,6 +955,7 @@
       const lenientToggle = document.getElementById("lenient-toggle");
       const preserveInput = document.getElementById("preserve-whitespace");
       const preserveToggle = document.getElementById("preserve-toggle");
+      const decodeInput = document.getElementById("decode-entities");
       const outputViewRadios = Array.from(document.getElementsByName("output-view"));
       const copyButton = document.getElementById("copy-output");
       let currentOutputText = "";
@@ -1126,8 +1131,8 @@
         return count;
       }
 
-      function formatTokens(source, preserve) {
-        const tokens = tokenize(source, { preserveWhitespace: preserve });
+      function formatTokens(source, preserve, decode) {
+        const tokens = tokenize(source, { preserveWhitespace: preserve, decodeEntities: decode });
         if (!tokens.length) return "[]";
         return tokens
           .map((token) => {

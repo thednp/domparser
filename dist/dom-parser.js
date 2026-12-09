@@ -1,5 +1,5 @@
-import { n as createDocument, r as createElement, t as createBasicNode } from "./prototype-CBT1LU3g.js";
-import { S as tokenize, b as toLowerCase, d as getTagCase, f as getTagName, l as getAttributes, m as isObj, n as DOM_ERROR, v as selfClosingTags, x as toUpperCase, y as startsWith } from "./util-DB00r95q.js";
+import { n as createDocument, r as createElement, t as createBasicNode } from "./prototype-D4E97Dis.js";
+import { C as tokenize, S as toUpperCase, b as startsWith, f as getTagCase, h as isObj, n as DOM_ERROR, p as getTagName, u as getAttributes, x as toLowerCase, y as selfClosingTags } from "./util-DAXAxFUn.js";
 // src/parts/dom-parser.ts
 /**
 * The maximum number of repair warnings written to the console per parse,
@@ -59,10 +59,13 @@ const DomParser = (config) => {
 	let unsafeTags = /* @__PURE__ */ new Set();
 	let unsafeTagDepth = 0;
 	let unsafeAttrs = /* @__PURE__ */ new Set();
-	const { filterTags, filterAttrs, onNodeCallback, lenient, onRepair, preserveWhitespace } = config || {};
+	const { filterTags, filterAttrs, onNodeCallback, lenient, onRepair, preserveWhitespace, decodeEntities } = config || {};
 	if (filterTags?.length) unsafeTags = new Set(filterTags.map(toLowerCase));
 	if (filterAttrs?.length) unsafeAttrs = new Set(filterAttrs.map(toLowerCase));
-	const getAttrOptions = { unsafeAttrs };
+	const getAttrOptions = {
+		unsafeAttrs,
+		decodeEntities
+	};
 	return { parseFromString(htmlString) {
 		if (htmlString && typeof htmlString !== "string") throw new Error(`${DOM_ERROR} 1st parameter is not a string.`);
 		const root = createDocument();
@@ -79,7 +82,10 @@ const DomParser = (config) => {
 		const tagDepths = [];
 		const components = /* @__PURE__ */ new Set();
 		const tags = /* @__PURE__ */ new Set();
-		const tokens = tokenize(htmlString, { preserveWhitespace });
+		const tokens = tokenize(htmlString, {
+			preserveWhitespace,
+			decodeEntities
+		});
 		const tLen = tokens.length;
 		let newNode;
 		let warnings = 0;

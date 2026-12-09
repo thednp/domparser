@@ -1,4 +1,4 @@
-import { x as ParseResult } from "./types-CJUUB6Tv.js";
+import { S as ParserOptions, x as ParseResult } from "./types-CVtxEXYe.js";
 /**
  * **Parser**
  *
@@ -16,6 +16,6 @@ import { x as ParseResult } from "./types-CJUUB6Tv.js";
  *
  * @returns The result of the parser.
  */
-export declare function Parser(): {
+export declare function Parser(options?: ParserOptions): {
   parseFromString(htmlString?: string): ParseResult;
 };

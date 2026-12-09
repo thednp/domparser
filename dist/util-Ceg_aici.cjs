@@ -1,5 +1,55 @@
 // src/parts/util.ts
 const ATTR_REGEX = /([^\s=]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/g;
+/** The named XML entities, the map has no prototype. */
+const NAMED_ENTITIES = Object.assign(Object.create(null), {
+	amp: "&",
+	apos: "'",
+	gt: ">",
+	lt: "<",
+	quot: "\""
+});
+/** Matches a numeric character reference, e.g. `&#160;` or `&#x1F;`. */
+const NUMERIC_ENTITY_RE = /^#(?:[0-9]+|[xX][0-9a-fA-F]+)$/;
+/**
+* Decodes the character references of a string: the named XML entities
+* (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) and the numeric references
+* (decimal `&#160;` and hexadecimal `&#x1F;`). Unknown references are kept
+* as they are, invalid code points become `�`, the same way a browser
+* replaces them.
+* @param value the string to decode
+* @returns the decoded string
+*/
+const decodeEntities = (value) => {
+	if (!value.includes("&")) return value;
+	let result = "";
+	let last = 0;
+	let index = value.indexOf("&");
+	while (index >= 0) {
+		const end = value.indexOf(";", index + 1);
+		if (end < 0 || end - index > 32) {
+			index = value.indexOf("&", index + 1);
+			continue;
+		}
+		const body = value.slice(index + 1, end);
+		let decoded;
+		if (body.charCodeAt(0) === 35) {
+			if (!NUMERIC_ENTITY_RE.test(body)) {
+				index = value.indexOf("&", index + 1);
+				continue;
+			}
+			const code = body[1] === "x" || body[1] === "X" ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10);
+			decoded = code === 0 || code >= 55296 && code <= 57343 || code > 1114111 ? "�" : String.fromCodePoint(code);
+		} else decoded = NAMED_ENTITIES[body];
+		if (decoded === void 0) {
+			index = value.indexOf("&", index + 1);
+			continue;
+		}
+		result += value.slice(last, index) + decoded;
+		last = end + 1;
+		index = value.indexOf("&", last);
+	}
+	return last === 0 ? value : result + value.slice(last);
+};
 const WS_TABLE = /* @__PURE__ */ new Uint8Array(256);
 for (const code of [
 	9,
@@ -17,9 +67,10 @@ const isWhitespace = (code) => {
 /**
 * Get attributes from a string token and return an object
 * @param token the string token
+* @param decode Whether to decode the character references of the values
 * @returns the attributes object
 */
-const getBaseAttributes = (token) => {
+const getBaseAttributes = (token, decode = false) => {
 	const attrs = {};
 	const len = token.length;
 	let index = 0;
@@ -63,7 +114,7 @@ const getBaseAttributes = (token) => {
 				}
 			}
 		}
-		if (name !== "/") attrs[name] = value;
+		if (name !== "/") attrs[name] = decode ? decodeEntities(value) : value;
 	}
 	return attrs;
 };
@@ -76,9 +127,9 @@ const getBaseAttributes = (token) => {
 * @returns the attributes object
 */
 const getAttributes = (tagStr, config) => {
-	const { unsafeAttrs } = config || {};
-	if (!unsafeAttrs || unsafeAttrs.size === 0) return getBaseAttributes(tagStr);
-	const baseAttrs = getBaseAttributes(tagStr);
+	const { unsafeAttrs, decodeEntities: decode } = config || {};
+	if (!unsafeAttrs || unsafeAttrs.size === 0) return getBaseAttributes(tagStr, decode);
+	const baseAttrs = getBaseAttributes(tagStr, decode);
 	const attrs = {};
 	for (const key in baseAttrs) if (!unsafeAttrs.has(toLowerCase(key))) attrs[key] = baseAttrs[key];
 	return attrs;
@@ -382,7 +433,8 @@ const getTagName = (token, stopAtSlash = false) => {
 * @returns An array of `HTMLToken` objects.
 */
 const tokenize = (html, options = {}) => {
-	const { maxScriptSize = DEFAULT_MAX_SCRIPT_SIZE, chunkSize = DEFAULT_CHUNK_SIZE, preserveWhitespace = false } = options;
+	const { maxScriptSize = DEFAULT_MAX_SCRIPT_SIZE, chunkSize = DEFAULT_CHUNK_SIZE, preserveWhitespace = false, decodeEntities: decode = false } = options;
+	const maybeDecode = (value) => decode ? decodeEntities(value) : value;
 	const tokens = [];
 	const len = html.length;
 	let COM_TYPE = 0;
@@ -471,7 +523,7 @@ const tokenize = (html, options = {}) => {
 				const value = token.trim();
 				if (value || preserveWhitespace) tokens.push({
 					tokenType: "text",
-					value: inPre || preserveWhitespace ? token : value,
+					value: maybeDecode(inPre || preserveWhitespace ? token : value),
 					isSC: false
 				});
 				const commentStart = html.startsWith("!--", i + 1) ? "!--" : html.startsWith("![CDATA[", i + 1) ? "![CDATA[" : "";
@@ -532,7 +584,7 @@ const tokenize = (html, options = {}) => {
 	const lastToken = preserveWhitespace ? tail : trim(tail);
 	if (lastToken) tokens.push({
 		tokenType: "text",
-		value: lastToken,
+		value: inStyleScript ? lastToken : maybeDecode(lastToken),
 		isSC: false
 	});
 	return tokens;
@@ -553,6 +605,12 @@ Object.defineProperty(exports, "charCodeAt", {
 	enumerable: true,
 	get: function() {
 		return charCodeAt;
+	}
+});
+Object.defineProperty(exports, "decodeEntities", {
+	enumerable: true,
+	get: function() {
+		return decodeEntities;
 	}
 });
 Object.defineProperty(exports, "defineProperties", {
@@ -676,4 +734,4 @@ Object.defineProperty(exports, "trim", {
 	}
 });
 
-//# sourceMappingURL=util-9jOzYhiJ.cjs.map
+//# sourceMappingURL=util-Ceg_aici.cjs.map

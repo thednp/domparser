@@ -187,6 +187,14 @@ export interface TokenizerOptions {
    * Default: `false`, which keeps the token output compact.
    */
   preserveWhitespace?: boolean;
+  /**
+   * Decode the character references of the text tokens: the named XML
+   * entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) and the numeric
+   * references (decimal and hexadecimal). The content of script and style
+   * elements is raw text and is not decoded.
+   * Default: `false`, the references are passed through as they are.
+   */
+  decodeEntities?: boolean;
 }
 
 export type TextToken = {
@@ -234,6 +242,24 @@ export type DomParserOptions = {
    * Default: `false`, which keeps the tree compact.
    */
   preserveWhitespace: boolean;
+  /**
+   * Decode the character references of the text nodes and the attribute
+   * values: the named XML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`,
+   * `&apos;`) and the numeric references (decimal and hexadecimal). The
+   * content of script and style elements is raw text and is not decoded.
+   * Default: `false`, the references are passed through as they are.
+   */
+  decodeEntities: boolean;
+};
+
+/**
+ * Lightweight Parser configuration options
+ */
+export type ParserOptions = {
+  /** Decode the character references of the text nodes and the attribute values. Default: `false`. */
+  decodeEntities?: boolean;
+  /** Keep the original whitespace of the text nodes. Default: `false`. */
+  preserveWhitespace?: boolean;
 };
 
 /**
@@ -283,6 +309,8 @@ export type DOMNodeAttributes = Map<string, string>;
  */
 export type GetAttributesOptions = {
   unsafeAttrs: Set<string>;
+  /** Decode the character references of the attribute values. Default: `false`. */
+  decodeEntities?: boolean;
 };
 
 /**

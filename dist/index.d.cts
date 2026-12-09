@@ -1,14 +1,25 @@
-import { A as TextToken, C as RootNode, D as TextLike, E as TagNames, O as TextNode, S as RootLike, T as TagAttr, _ as MaybeChildNodeList, a as CommentLike, b as NodeLikeAttributes, c as DOMNodeAttributes, d as DomParserResult, f as ElementAPI, g as MaybeChildNode, h as MatchFunction, i as ChildNodeList, j as TokenizerOptions, k as TextOrComment, l as DomParserOptions, m as HTMLToken, n as ChildLike, o as CommentNode, p as GetAttributesOptions, r as ChildNode, s as DOMNode, t as ChildElementList, u as DomParserRepair, v as NodeAPI, w as SelectorPart, x as ParseResult, y as NodeLike } from "./types-D6ccmV_T.cjs";
+import { A as TextOrComment, C as RootLike, D as TagNames, E as TagAttr, M as TokenizerOptions, O as TextLike, S as ParserOptions, T as SelectorPart, _ as MaybeChildNodeList, a as CommentLike, b as NodeLikeAttributes, c as DOMNodeAttributes, d as DomParserResult, f as ElementAPI, g as MaybeChildNode, h as MatchFunction, i as ChildNodeList, j as TextToken, k as TextNode, l as DomParserOptions, m as HTMLToken, n as ChildLike, o as CommentNode, p as GetAttributesOptions, r as ChildNode, s as DOMNode, t as ChildElementList, u as DomParserRepair, v as NodeAPI, w as RootNode, x as ParseResult, y as NodeLike } from "./types-CMHGG0Qp.cjs";
 import { createBasicNode, createDocument, createElement, createNode } from "./dom.cjs";
 import { Parser } from "./parser.cjs";
 import { DomParser } from "./dom-parser.cjs";
 export declare const ATTR_REGEX: RegExp;
 /**
+ * Decodes the character references of a string: the named XML entities
+ * (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) and the numeric references
+ * (decimal `&#160;` and hexadecimal `&#x1F;`). Unknown references are kept
+ * as they are, invalid code points become `�`, the same way a browser
+ * replaces them.
+ * @param value the string to decode
+ * @returns the decoded string
+ */
+export declare const decodeEntities: (value: string) => string;
+/**
  * Get attributes from a string token and return an object
  * @param token the string token
+ * @param decode Whether to decode the character references of the values
  * @returns the attributes object
  */
-export declare const getBaseAttributes: (token: string) => NodeLikeAttributes;
+export declare const getBaseAttributes: (token: string, decode?: boolean) => NodeLikeAttributes;
 /**
  * Get attributes from a string token and return an object.
  * In addition to the base tool, this also filters configured
@@ -169,4 +180,4 @@ export declare const selectorCache: Map<string, MatchFunction> & {
  */
 export declare const matchesSelector: (node: DOMNode, selector: string) => boolean;
 export declare const version: string;
-export { type ChildElementList, type ChildLike, type ChildNode, type ChildNodeList, type CommentLike, type CommentNode, type DOMNode, type DOMNodeAttributes, DomParser, type DomParserOptions, type DomParserRepair, type DomParserResult, type ElementAPI, type GetAttributesOptions, type HTMLToken, type MatchFunction, type MaybeChildNode, type MaybeChildNodeList, type NodeAPI, type NodeLike, type NodeLikeAttributes, type ParseResult, Parser, type RootLike, type RootNode, type SelectorPart, type TagAttr, type TagNames, type TextLike, type TextNode, type TextOrComment, type TextToken, type TokenizerOptions, createBasicNode, createDocument, createElement, createNode };
+export { type ChildElementList, type ChildLike, type ChildNode, type ChildNodeList, type CommentLike, type CommentNode, type DOMNode, type DOMNodeAttributes, DomParser, type DomParserOptions, type DomParserRepair, type DomParserResult, type ElementAPI, type GetAttributesOptions, type HTMLToken, type MatchFunction, type MaybeChildNode, type MaybeChildNodeList, type NodeAPI, type NodeLike, type NodeLikeAttributes, type ParseResult, Parser, type ParserOptions, type RootLike, type RootNode, type SelectorPart, type TagAttr, type TagNames, type TextLike, type TextNode, type TextOrComment, type TextToken, type TokenizerOptions, createBasicNode, createDocument, createElement, createNode };

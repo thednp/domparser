@@ -95,11 +95,18 @@ export const DomParser = (config?: Partial<DomParserOptions>) => {
   let unsafeAttrs = new Set<string>();
 
   // Apply config
-  const { filterTags, filterAttrs, onNodeCallback, lenient, onRepair, preserveWhitespace } =
-    config || {};
+  const {
+    filterTags,
+    filterAttrs,
+    onNodeCallback,
+    lenient,
+    onRepair,
+    preserveWhitespace,
+    decodeEntities,
+  } = config || {};
   if (filterTags?.length) unsafeTags = new Set(filterTags.map(toLowerCase));
   if (filterAttrs?.length) unsafeAttrs = new Set(filterAttrs.map(toLowerCase));
-  const getAttrOptions = { unsafeAttrs } as GetAttributesOptions;
+  const getAttrOptions = { unsafeAttrs, decodeEntities } as GetAttributesOptions;
   // don't override the default function unless it's actualy set
 
   return {
@@ -120,7 +127,7 @@ export const DomParser = (config?: Partial<DomParserOptions>) => {
       const tagDepths: number[] = [];
       const components = new Set<string>();
       const tags = new Set<string>();
-      const tokens = tokenize(htmlString, { preserveWhitespace });
+      const tokens = tokenize(htmlString, { preserveWhitespace, decodeEntities });
       const tLen = tokens.length;
       let newNode: ChildNode;
       // how many repair warnings were written to the console

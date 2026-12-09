@@ -1,7 +1,9 @@
 import {
   ATTR_REGEX,
   DOMNode,
+  decodeEntities,
   getAttributes,
+  getBaseAttributes,
   getTagCase,
   getTagName,
   Parser,
@@ -440,6 +442,68 @@ describe(`Test DOMParser`, () => {
     // the regex captures the tag name first, then every attribute name
     const names = [...`div id="a" class="b" hidden`.matchAll(ATTR_REGEX)].map((m) => m[1]);
     expect(names).toEqual(["div", "id", "class", "hidden"]);
+  });
+
+  test(`Test decodeEntities`, () => {
+    expect(decodeEntities("plain text")).toEqual("plain text");
+    expect(decodeEntities("a & b")).toEqual("a & b");
+    expect(decodeEntities("&amp;&lt;&gt;&quot;&apos;")).toEqual("&<>\"'");
+    expect(decodeEntities("&#65;&#x42;&#X43;")).toEqual("ABC");
+    expect(decodeEntities("Fish &amp; Chips")).toEqual("Fish & Chips");
+    expect(decodeEntities("&amp;amp;")).toEqual("&amp;");
+    // invalid code points become the replacement character
+    expect(decodeEntities("&#0;")).toEqual("\uFFFD");
+    expect(decodeEntities("&#xD800;")).toEqual("\uFFFD");
+    expect(decodeEntities("&#x110000;")).toEqual("\uFFFD");
+    // unknown and malformed references are kept as they are
+    expect(decodeEntities("&copy;")).toEqual("&copy;");
+    expect(decodeEntities("&#xZZ;")).toEqual("&#xZZ;");
+    const longRef = "&" + "x".repeat(40) + ";";
+    expect(decodeEntities(longRef)).toEqual(longRef);
+  });
+
+  test(`Test decodeEntities option`, () => {
+    const html = `<div><p title="Tom &amp; Jerry &#8212; ok">Fish &amp; Chips</p><script>a &amp;&amp; b</script></div>`;
+
+    // disabled by default: the references are passed through as they are
+    const raw = DomParser().parseFromString(html).root;
+    expect(raw.querySelector("p")?.getAttribute("title")).toEqual("Tom &amp; Jerry &#8212; ok");
+    expect(raw.querySelector("p")?.textContent).toEqual("Fish &amp; Chips");
+
+    // DomParser decodes the text and the attribute values, the content of a
+    // script element is raw text and stays as it is
+    const decoded = DomParser({ decodeEntities: true }).parseFromString(html).root;
+    expect(decoded.querySelector("p")?.getAttribute("title")).toEqual("Tom & Jerry — ok");
+    expect(decoded.querySelector("p")?.textContent).toEqual("Fish & Chips");
+    expect(decoded.querySelector("script")?.textContent).toEqual("a &amp;&amp; b");
+
+    // the light Parser decodes as well when asked to
+    const light = Parser({ decodeEntities: true }).parseFromString(html).root;
+    const lightParagraph = light.children[0].children[0];
+    expect(lightParagraph.attributes.title).toEqual("Tom & Jerry — ok");
+    expect(lightParagraph.children[0].nodeValue).toEqual("Fish & Chips");
+    const lightRaw = Parser().parseFromString(html).root;
+    expect(lightRaw.children[0].children[0].attributes.title).toEqual("Tom &amp; Jerry &#8212; ok");
+
+    // the tokenizer decodes the text tokens only, the tag tokens keep the
+    // references of the attribute values for the attribute scanners
+    const tokens = tokenize(html, { decodeEntities: true });
+    expect(tokens[1].value).toEqual(`p title="Tom &amp; Jerry &#8212; ok"`);
+    expect(tokens[2].value).toEqual("Fish & Chips");
+    expect(tokenize("Fish &amp; Chips", { decodeEntities: true })).toEqual([
+      { tokenType: "text", value: "Fish & Chips", isSC: false },
+    ]);
+
+    // the attribute helpers accept the flag directly
+    expect(getBaseAttributes(`div title="a &amp; b"`, true).title).toEqual("a & b");
+    expect(getBaseAttributes(`div title="a &amp; b"`).title).toEqual("a &amp; b");
+    expect(getAttributes(`div title="a &amp; b"`, { decodeEntities: true }).title).toEqual("a & b");
+    expect(
+      getAttributes(`div title="a &amp; b" data-x="1"`, {
+        unsafeAttrs: new Set(["data-x"]),
+        decodeEntities: true,
+      }),
+    ).toEqual({ title: "a & b" });
   });
 
   test(`Test Parser with HTML Markup`, () => {

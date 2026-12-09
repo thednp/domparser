@@ -1,4 +1,4 @@
-import { C as RootNode, E as TagNames, O as TextNode, b as NodeLikeAttributes, g as MaybeChildNode, i as ChildNodeList, o as CommentNode, s as DOMNode } from "./types-D6ccmV_T.cjs";
+import { D as TagNames, b as NodeLikeAttributes, g as MaybeChildNode, i as ChildNodeList, k as TextNode, o as CommentNode, s as DOMNode, w as RootNode } from "./types-CMHGG0Qp.cjs";
 /**
  * Creates a basic text or comment node.
  * @param nodeName The node name ("#text" or "#comment").

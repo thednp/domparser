@@ -1,4 +1,4 @@
-import { S as tokenize, d as getTagCase, f as getTagName, u as getBaseAttributes, v as selfClosingTags } from "./util-DB00r95q.js";
+import { C as tokenize, d as getBaseAttributes, f as getTagCase, p as getTagName, y as selfClosingTags } from "./util-DAXAxFUn.js";
 // src/parts/parser.ts
 /**
 * **Parser**
@@ -17,7 +17,8 @@ import { S as tokenize, d as getTagCase, f as getTagName, u as getBaseAttributes
 *
 * @returns The result of the parser.
 */
-function Parser() {
+function Parser(options = {}) {
+	const { decodeEntities = false, preserveWhitespace = false } = options;
 	return { parseFromString(htmlString) {
 		const root = {
 			nodeName: "#document",
@@ -31,7 +32,10 @@ function Parser() {
 		const stack = [root];
 		const components = /* @__PURE__ */ new Set();
 		const tags = /* @__PURE__ */ new Set();
-		const tokens = tokenize(htmlString);
+		const tokens = tokenize(htmlString, {
+			decodeEntities,
+			preserveWhitespace
+		});
 		const tLen = tokens.length;
 		for (let i = 0; i < tLen; i += 1) {
 			const { tokenType, value, isSC } = tokens[i];
@@ -55,7 +59,7 @@ function Parser() {
 				const node = {
 					tagName,
 					nodeName,
-					attributes: getBaseAttributes(value),
+					attributes: getBaseAttributes(value, decodeEntities),
 					children: []
 				};
 				currentParent.children.push(node);

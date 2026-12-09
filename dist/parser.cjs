@@ -1,5 +1,5 @@
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-const require_util = require("./util-9jOzYhiJ.cjs");
+const require_util = require("./util-Ceg_aici.cjs");
 // src/parts/parser.ts
 /**
 * **Parser**
@@ -18,7 +18,8 @@ const require_util = require("./util-9jOzYhiJ.cjs");
 *
 * @returns The result of the parser.
 */
-function Parser() {
+function Parser(options = {}) {
+	const { decodeEntities = false, preserveWhitespace = false } = options;
 	return { parseFromString(htmlString) {
 		const root = {
 			nodeName: "#document",
@@ -32,7 +33,10 @@ function Parser() {
 		const stack = [root];
 		const components = /* @__PURE__ */ new Set();
 		const tags = /* @__PURE__ */ new Set();
-		const tokens = require_util.tokenize(htmlString);
+		const tokens = require_util.tokenize(htmlString, {
+			decodeEntities,
+			preserveWhitespace
+		});
 		const tLen = tokens.length;
 		for (let i = 0; i < tLen; i += 1) {
 			const { tokenType, value, isSC } = tokens[i];
@@ -56,7 +60,7 @@ function Parser() {
 				const node = {
 					tagName,
 					nodeName,
-					attributes: require_util.getBaseAttributes(value),
+					attributes: require_util.getBaseAttributes(value, decodeEntities),
 					children: []
 				};
 				currentParent.children.push(node);
