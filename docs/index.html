@@ -766,6 +766,7 @@
           <div class="field-wrap" id="query-wrap">
             <label class="field" for="query"> Query Selector </label>
             <input type="text" id="query" name="query" spellcheck="false" value="p" />
+            <output id="query-output" aria-live="polite"></output>
           </div>
         </div>
 
@@ -803,8 +804,6 @@
           <output id="output" aria-live="polite"></output>
 
           <div class="error-banner" id="error" role="alert" hidden></div>
-
-          <output id="query-output" aria-live="polite"></output>
 
           <span class="field" id="serialized-label"> Serialized Output </span>
           <pre id="code" aria-labelledby="serialized-label"></pre>
@@ -850,7 +849,7 @@
       const radios = Array.from(document.getElementsByTagName("input"));
       const [input] = document.getElementsByTagName("textarea");
       const [query] = document.getElementsByName("query");
-      const [output] = document.getElementsByTagName("output");
+      const output = document.getElementById("output");
       const queryOutput = document.getElementById("query-output");
       const [pre] = document.getElementsByTagName("pre");
       const serializedLabel = document.getElementById("serialized-label");
@@ -1128,6 +1127,7 @@ ${safeMatches.map((m) => `<p>${m}</p>`).join("")}
 `;
         }
         queryOutput.innerHTML = queryHtml;
+        queryOutput.hidden = !queryHtml;
 
         const repairHtml =
           repairs && repairs.length
@@ -1175,8 +1175,6 @@ ${repairHtml}
               } catch {
                 queryMatches = [];
               }
-            } else {
-              queryMatches = [];
             }
           }
 
