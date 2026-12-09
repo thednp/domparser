@@ -37,8 +37,8 @@ jobs:
           node-version: "26"
           cache: true
 
-      - name: Lint
-        run: vpr lint
+      - name: Lint, Format, Type check
+        run: vp check
 
       - name: Build
         run: vpr build
