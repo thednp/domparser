@@ -1,4 +1,4 @@
-import { l as DomParserOptions, x as RootNode } from "./types-ByAIX5sz.js";
+import { C as RootNode, l as DomParserOptions, u as DomParserRepair } from "./types-imuXegM5.js";
 /**
  * **DomParser**
  *
@@ -38,5 +38,6 @@ export declare const DomParser: (config?: Partial<DomParserOptions>) => {
     root: RootNode;
     components: string[];
     tags: string[];
+    repairs: DomParserRepair[];
   };
 };

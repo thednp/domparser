@@ -1,10 +1,10 @@
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-const require_util = require("./util-C2Xk8OEl.cjs");
-const require_prototype = require("./prototype-D3CpopB8.cjs");
+const require_util = require("./util-9jOzYhiJ.cjs");
+const require_prototype = require("./prototype-Bi50K4PY.cjs");
 const require_parser = require("./parser.cjs");
 const require_dom_parser = require("./dom-parser.cjs");
 // src/index.ts
-const version = "0.2.1";
+const version = "0.3.0";
 exports.ATTR_REGEX = require_util.ATTR_REGEX;
 exports.DOM_ERROR = require_util.DOM_ERROR;
 exports.DomParser = require_dom_parser.DomParser;
@@ -15,11 +15,14 @@ exports.createDocument = require_prototype.createDocument;
 exports.createElement = require_prototype.createElement;
 exports.createNode = require_prototype.createNode;
 exports.defineProperties = require_util.defineProperties;
+exports.defineProperty = require_util.defineProperty;
 exports.endsWith = require_util.endsWith;
 exports.escape = require_util.escape;
 exports.fromCharCode = require_util.fromCharCode;
 exports.getAttributes = require_util.getAttributes;
 exports.getBaseAttributes = require_util.getBaseAttributes;
+exports.getTagCase = require_util.getTagCase;
+exports.getTagName = require_util.getTagName;
 exports.isNode = require_util.isNode;
 exports.isObj = require_util.isObj;
 exports.isPrimitive = require_util.isPrimitive;

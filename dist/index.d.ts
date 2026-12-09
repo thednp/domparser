@@ -1,4 +1,4 @@
-import { C as TagAttr, D as TextOrComment, E as TextNode, O as TextToken, S as SelectorPart, T as TextLike, _ as NodeLike, a as CommentLike, b as RootLike, c as DOMNodeAttributes, d as ElementAPI, f as GetAttributesOptions, g as NodeAPI, h as MaybeChildNode, i as ChildNodeList, k as TokenizerOptions, l as DomParserOptions, m as MatchFunction, n as ChildLike, o as CommentNode, p as HTMLToken, r as ChildNode, s as DOMNode, t as ChildElementList, u as DomParserResult, v as NodeLikeAttributes, w as TagNames, x as RootNode, y as ParseResult } from "./types-ByAIX5sz.js";
+import { A as TextToken, C as RootNode, D as TextLike, E as TagNames, O as TextNode, S as RootLike, T as TagAttr, _ as MaybeChildNodeList, a as CommentLike, b as NodeLikeAttributes, c as DOMNodeAttributes, d as DomParserResult, f as ElementAPI, g as MaybeChildNode, h as MatchFunction, i as ChildNodeList, j as TokenizerOptions, k as TextOrComment, l as DomParserOptions, m as HTMLToken, n as ChildLike, o as CommentNode, p as GetAttributesOptions, r as ChildNode, s as DOMNode, t as ChildElementList, u as DomParserRepair, v as NodeAPI, w as SelectorPart, x as ParseResult, y as NodeLike } from "./types-imuXegM5.js";
 import { createBasicNode, createDocument, createElement, createNode } from "./dom.js";
 import { Parser } from "./parser.js";
 import { DomParser } from "./dom-parser.js";
@@ -30,6 +30,23 @@ export declare const toLowerCase: (str: string) => string;
  * @returns The uppercase string.
  */
 export declare const toUpperCase: (str: string) => string;
+/**
+ * Cached case variants of a tag name.
+ */
+export type TagCase = {
+  lower: string;
+  upper: string;
+  component: boolean;
+};
+/**
+ * Returns the cached case variants of a tag name.
+ * The lower case name is used for the self closing tag lookup,
+ * the upper case name is used as the node name and a tag name that
+ * starts with an upper case letter or contains a dash is a component.
+ * @param tagName The tag name.
+ * @returns The cached case variants.
+ */
+export declare const getTagCase: (tagName: string) => TagCase;
 /**
  * Checks if a string starts with a specified prefix.
  * @param str The string to check.
@@ -66,6 +83,7 @@ export declare const charCodeAt: (str: string, index: number) => number;
  * @param desc The property descriptor.
  * @returns The object after defining the property.
  */
+export declare const defineProperty: <T extends Record<string, unknown>>(obj: T, propName: PropertyKey, desc: PropertyDescriptor) => T;
 /**
  * Defines multiple properties on an object.
  * @param obj The object to define properties on.
@@ -98,7 +116,7 @@ export declare const isTag: (node: ChildLike | ChildNode) => node is NodeLike | 
  * @param node The node to check.
  * @returns `true` if the node is a tag node, `false` otherwise.
  */
-export declare const isNode: (node: ChildLike | ChildNode | NodeLikeAttributes | string | number) => node is ChildLike | NodeLike | DOMNode;
+export declare const isNode: (node: ChildLike | ChildNode | RootLike | RootNode | NodeLikeAttributes | string | number) => node is ChildLike | NodeLike | DOMNode;
 /**
  * Checks if a value is a primitive (number or string).
  * @param val The value to check.
@@ -117,6 +135,13 @@ export declare const trim: (str: string) => string;
 export declare const selfClosingTags: Set<string>;
 export declare const escape: (str: string) => string;
 export declare const DOM_ERROR = "DomParserError:";
+/**
+ * Extracts the tag name from a token without splitting the string.
+ * @param token The tag token.
+ * @param stopAtSlash Also stop at `/` and `>` characters.
+ * @returns The tag name.
+ */
+export declare const getTagName: (token: string, stopAtSlash?: boolean) => string;
 /**
  * Tokenizes an HTML string into an array of HTML tokens.
  * These tokens represent opening tags, closing tags, text content, and comments.
@@ -152,4 +177,4 @@ export declare const selectorCache: SelectorCacheMap;
  */
 export declare const matchesSelector: (node: DOMNode, selector: string) => boolean;
 export declare const version: string;
-export { type ChildElementList, type ChildLike, type ChildNode, type ChildNodeList, type CommentLike, type CommentNode, type DOMNode, type DOMNodeAttributes, DomParser, type DomParserOptions, type DomParserResult, type ElementAPI, type GetAttributesOptions, type HTMLToken, type MatchFunction, type MaybeChildNode, type NodeAPI, type NodeLike, type NodeLikeAttributes, type ParseResult, Parser, type RootLike, type RootNode, type SelectorPart, type TagAttr, type TagNames, type TextLike, type TextNode, type TextOrComment, type TextToken, type TokenizerOptions, createBasicNode, createDocument, createElement, createNode };
+export { type ChildElementList, type ChildLike, type ChildNode, type ChildNodeList, type CommentLike, type CommentNode, type DOMNode, type DOMNodeAttributes, DomParser, type DomParserOptions, type DomParserRepair, type DomParserResult, type ElementAPI, type GetAttributesOptions, type HTMLToken, type MatchFunction, type MaybeChildNode, type MaybeChildNodeList, type NodeAPI, type NodeLike, type NodeLikeAttributes, type ParseResult, Parser, type RootLike, type RootNode, type SelectorPart, type TagAttr, type TagNames, type TextLike, type TextNode, type TextOrComment, type TextToken, type TokenizerOptions, createBasicNode, createDocument, createElement, createNode };

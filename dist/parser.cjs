@@ -1,5 +1,5 @@
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-const require_util = require("./util-C2Xk8OEl.cjs");
+const require_util = require("./util-9jOzYhiJ.cjs");
 // src/parts/parser.ts
 /**
 * **Parser**
@@ -39,6 +39,7 @@ function Parser() {
 			const currentParent = stack[stack.length - 1];
 			if (tokenType === "doctype") continue;
 			if (tokenType === "text" || tokenType === "comment") {
+				if (!value) continue;
 				currentParent.children.push({
 					nodeName: `#${tokenType}`,
 					nodeValue: value
@@ -46,14 +47,15 @@ function Parser() {
 				continue;
 			}
 			const isClosing = value.startsWith("/");
-			const tagName = isClosing ? value.slice(1) : value.split(/[\s/>]/)[0];
-			const tagNameLower = require_util.toLowerCase(tagName);
+			const tagName = require_util.getTagName(isClosing ? value.slice(1) : value, true);
+			if (!tagName) continue;
+			const { lower: tagNameLower, upper: nodeName, component } = require_util.getTagCase(tagName);
 			const isSelfClosing = isSC || require_util.selfClosingTags.has(tagNameLower);
-			(tagName[0] === require_util.toUpperCase(tagName[0]) || tagName.includes("-") ? components : tags).add(tagName);
+			(component ? components : tags).add(tagName);
 			if (!isClosing) {
 				const node = {
 					tagName,
-					nodeName: require_util.toUpperCase(tagName),
+					nodeName,
 					attributes: require_util.getBaseAttributes(value),
 					children: []
 				};

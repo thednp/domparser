@@ -1,4 +1,4 @@
-import { _ as toLowerCase, h as selfClosingTags, l as getBaseAttributes, v as toUpperCase, y as tokenize } from "./util-a3-hjwcF.js";
+import { S as tokenize, d as getTagCase, f as getTagName, u as getBaseAttributes, v as selfClosingTags } from "./util-DB00r95q.js";
 // src/parts/parser.ts
 /**
 * **Parser**
@@ -38,6 +38,7 @@ function Parser() {
 			const currentParent = stack[stack.length - 1];
 			if (tokenType === "doctype") continue;
 			if (tokenType === "text" || tokenType === "comment") {
+				if (!value) continue;
 				currentParent.children.push({
 					nodeName: `#${tokenType}`,
 					nodeValue: value
@@ -45,14 +46,15 @@ function Parser() {
 				continue;
 			}
 			const isClosing = value.startsWith("/");
-			const tagName = isClosing ? value.slice(1) : value.split(/[\s/>]/)[0];
-			const tagNameLower = toLowerCase(tagName);
+			const tagName = getTagName(isClosing ? value.slice(1) : value, true);
+			if (!tagName) continue;
+			const { lower: tagNameLower, upper: nodeName, component } = getTagCase(tagName);
 			const isSelfClosing = isSC || selfClosingTags.has(tagNameLower);
-			(tagName[0] === toUpperCase(tagName[0]) || tagName.includes("-") ? components : tags).add(tagName);
+			(component ? components : tags).add(tagName);
 			if (!isClosing) {
 				const node = {
 					tagName,
-					nodeName: toUpperCase(tagName),
+					nodeName,
 					attributes: getBaseAttributes(value),
 					children: []
 				};
