@@ -6,7 +6,7 @@
 
 A TypeScript-based [HTML parser](https://developer.mozilla.org/en-US/docs/Web/API/DOMParser) available in two versions: a lightweight **Parser** focused on speed and memory efficiency (using 64kB chunks), and a feature-rich **DomParser** that provides a DOM-like API with additional capabilities like tag validation.
 
-At just ~1.5kB gzipped, the core parser is perfect for both server and client-side applications especially where bundle size matters. The more comprehensive version is ideal for development environments where markup validation and DOM manipulation are needed. Both parsers rely on a versatile tokenizer which implements a chunking strategy to avoid memory overload and prevent a wide range of issues.
+At just ~2.1kB gzipped, the core parser is perfect for both server and client-side applications especially where bundle size matters. The more comprehensive version is ideal for development environments where markup validation and DOM manipulation are needed. Both parsers rely on a versatile tokenizer which implements a chunking strategy to avoid memory overload and prevent a wide range of issues.
 
 While not a direct replacement for the browser's native DOMParser, its modular architecture makes it versatile for various use cases. The library also includes a powerful DOM creation API that improves upon the native `Document` interface, offering a more intuitive and efficient way to build DOM trees programmatically.
 
@@ -17,15 +17,17 @@ Unlike alternatives such as [jsdom](https://github.com/jsdom/jsdom) or [cheerio]
 ### Parsing Benchmarks
 
 ```
-HTML Parsing Performance (5 runs average) (HTML 2132 characters)
+HTML Parsing Performance (1000 runs average) (HTML 2132 characters)
 
-Parser    ██ 0.29ms
-DomParser ████ 0.69ms
-jsdom     ██████████████████████████████████████████████████ 7.73ms
+Parser            █ 0.023ms
+DomParser         █ 0.049ms
+Parser (0.1.x)    █ 0.085ms
+DomParser (0.1.x) ████ 0.406ms
+jsdom             ██████████████████████████████████████████████████ 5.22ms
 
-0ms                      3.86ms                   7.73ms
+0ms                      2.61ms                   5.22ms
 
-Generated on 2026-12-06 19:34:17 UTC
+Generated on 2026-12-09 21:43:24 UTC
 ```
 
 <!-- jsdom-benchmark:parse:end -->
@@ -35,14 +37,15 @@ Generated on 2026-12-06 19:34:17 UTC
 ### Query Benchmarks
 
 ```
-Query Performance (5 runs average) (query 13 paragraphs)
+Query Performance (1000 runs average, per querySelectorAll call of 13 paragraphs)
 
-DomParser ███████████ 0.01ms
-jsdom     ██████████████████████████████████████████████████ 0.04ms
+DomParser         ███████ 2.27µs
+jsdom             ████████████████████████████████ 10.9µs
+DomParser (0.1.x) ██████████████████████████████████████████████████ 17.2µs
 
-0ms                      0.02ms                   0.04ms
+0µs                      8.60µs                   17.2µs
 
-Generated on 2026-12-06 19:34:17 UTC
+Generated on 2026-12-09 21:43:24 UTC
 ```
 
 <!-- jsdom-benchmark:query:end -->
@@ -53,9 +56,9 @@ Generated on 2026-12-06 19:34:17 UTC
 pnpm bench:compare    # compare Parser/DomParser against jsdom
 ```
 
-### Performance: 0.1.x → 0.2
+### Performance: 0.1.x → 0.3
 
-Compared to the latest `v0.1.x` release, the `0.2` parser is faster on parse throughput, substantially faster on selector queries, faster at serialization, and slightly lighter on heap usage across medium/large fixtures.
+Compared to the latest `v0.1.x` release, the `0.3` parser is faster on parse throughput, substantially faster on selector queries, faster at serialization, and slightly lighter on heap usage across medium/large fixtures.
 
 Full benchmark tables, fixtures, methodology, and exact numbers live in [`bench/README.md`](./bench/README.md).
 
@@ -66,10 +69,13 @@ pnpm bench
 
 ### Features
 
-- **Minimal Size with Maximum Flexibility** (~1.5kB core parser, ~4.1kB parser with DOM API, ~2.6kB DOM API)
+- **Minimal Size with Maximum Flexibility** (~2.1kB core parser, ~6.1kB parser with DOM API, ~3.7kB DOM API)
 - **Modern Tree-Shaking Friendly Architecture** (both versions packaged in separate bundles)
 - **Isomorphic by Design** (Works in Node.js, Deno, Bun, browsers; No DOM dependencies)
 - **High Performance** (Sub-millisecond parsing for typical HTML templates; very fast `match` based queries)
+- **Lenient Mode** (repairs imbalanced markup instead of throwing, with repair diagnostics)
+- **Block Aware Serialization** (no fabricated whitespace, `innerHTML`, `outerHTML`, `textContent` and `innerText`)
+- **HTML Accurate Tokenizer** (raw text elements and quoted attribute values are handled the way a browser handles them)
 - **TypeScript Support** (First-class TypeScript support with full types).
 - **Tested with Vitest** (full 100% code coverage).
 
@@ -490,6 +496,63 @@ const { root: doc } = DomParser(parserOptions).parseFromString(
 ```
 
 </details>
+
+### DomParser - Lenient Mode
+
+By default **DomParser** validates the markup and throws when an open tag is not closed by a matching closing tag. Real world markup is rarely well formed, so the `lenient` option turns the validation into a repair:
+
+```ts
+import { DomParser } from "@thednp/domparser/dom-parser";
+
+const { root: doc, repairs } = DomParser({ lenient: true }).parseFromString(
+  "<div><span>text</div>",
+);
+
+// the tree is complete, the span was closed by the div
+console.log(doc.documentElement?.outerHTML);
+// > "<div><span>text</span></div>"
+
+// every repair is reported
+console.log(repairs);
+// > [{ type: "implicit-close", tag: "span" }]
+```
+
+The following repairs are applied:
+
+| Repair           | Description                                                      |
+| ---------------- | ---------------------------------------------------------------- |
+| `implicit-close` | a closing tag matched an ancestor, the tags below it were closed |
+| `discard-closer` | a closing tag had no matching open tag and was ignored           |
+| `unclosed-eof`   | an open tag was never closed before the end of the input         |
+| `invalid-tag`    | a tag without a name was ignored                                 |
+
+Every repair is also reported with `console.warn`, the first 10 repairs are printed one by one and the remaining ones are summarized in a single line. Use the `onRepair` option to collect the repairs yourself, it replaces the console output:
+
+```ts
+const repairs: DomParserRepair[] = [];
+
+DomParser({
+  lenient: true,
+  onRepair: (repair) => repairs.push(repair),
+}).parseFromString("<div><span>text</div>");
+```
+
+> ℹ️ **Note** - programmer errors still throw in lenient mode, a non string markup or a non object configuration is not a markup problem.
+
+### DomParser - Preserve Whitespace
+
+The tokenizer drops the whitespace only text nodes and trims the text nodes, which keeps the tree compact. Pass `preserveWhitespace` to keep the markup as it was written:
+
+```ts
+const { root: doc } = DomParser({ preserveWhitespace: true }).parseFromString(
+  "<div>\n  <span>text</span>\n</div>",
+);
+
+console.log(doc.documentElement?.innerHTML);
+// > "\n  <span>text</span>\n"
+```
+
+The same option is available for the tokenizer: `tokenize(html, { preserveWhitespace: true })`.
 
 ### Some caveats
 
@@ -1217,12 +1280,16 @@ const button = main.children.find((child) => child.matches("[data-toggle]"));
 The API provides properties for accessing the content of elements:
 
 - **`innerHTML`**
-  **Getter:** - returns the HTML markup contained _within_ the element. This includes all child nodes (`Element` like nodes and text nodes), serialized to a formatted HTML string.
+  **Getter:** - returns the HTML markup contained _within_ the element. This includes all child nodes (`Element` like nodes and text nodes), serialized to a formatted HTML string. The line breaks and the indentation are only added around the block level children, the inline children are serialized without any whitespace between them.
 - **`outerHTML`**
   **Getter:** returns the complete HTML markup of the element, including the element itself and its contents.
 - **`textContent`**
-  **Getter:** returns the concatenated text content of the element and all its descendants. This is the text that would be visible if the HTML were rendered, with all tags stripped out.
+  **Getter:** returns the concatenated text content of the element and all its descendants. This is the text that would be visible if the HTML were rendered, with all tags stripped out. A line break is only added at the block level boundaries and at `<br>` elements, the comment nodes are not part of the text content.
   **Setter:** replaces the `nodeValue` of a `TextNode` and for a `DOMNode` it will remove all its childnodes and replaced them with a `TextNode` having the specified `string` value.
+- **`innerText`**
+  **Getter:** returns the rendered text of the element, the way a browser renders it: the whitespace runs collapse into a single space, the block level elements break the text flow, the `<br>` elements break the line, the `<script>`, `<style>` and comment nodes are not rendered and the whitespace of the `<pre>` elements and their descendants is kept.
+- **`preformatted`**
+  **Getter:** returns `true` for the nodes of a `<pre>` or `<textarea>` element and for their descendants, it tells the consumers that the whitespace of a node is meaningful.
 
 Examples:
 <details>
@@ -1261,6 +1328,14 @@ console.log(div.outerHTML);
 
 // get() textContent
 console.log(div.textContent);
+// =>
+`
+Paragraph 1
+Paragraph 2
+`;
+
+// get() innerText
+console.log(div.innerText);
 // =>
 `
 Paragraph 1
@@ -1332,10 +1407,34 @@ const html = doc.createElement("html");
  * }
  * ```
  * @param html The HTML string to tokenize.
+ * @param options The tokenizer options.
  * @returns An array of `HTMLToken` objects.
  */
-const tokenize = (html: string) => HTMLToken[];
+const tokenize = (html: string, options?: TokenizerOptions) => HTMLToken[];
 ````
+
+The tokenizer accepts the following options:
+
+| Option               | Default  | Description                                                     |
+| -------------------- | -------- | --------------------------------------------------------------- |
+| `maxScriptSize`      | `131072` | the maximum size in bytes of a script or style block            |
+| `chunkSize`          | `65536`  | the size in bytes of the chunks the source is read in           |
+| `preserveWhitespace` | `false`  | keep the whitespace only text nodes and the original whitespace |
+
+The tokenizer follows the HTML specification for the raw text elements and for the quoted attribute values:
+
+- the content of a `<script>` or a `<style>` element ends at its matching closing tag, the quotes and the backticks inside the content have no meaning;
+- the name of a tag is compared case insensitively;
+- a `>` inside a quoted attribute value does not end the tag, the attributes of the tag are kept.
+
+```ts
+tokenize("<script>const html = '<b>';</script>");
+// [
+//   { tokenType: "tag", value: "script", isSC: false },
+//   { tokenType: "text", value: "const html = '<b>';", isSC: false },
+//   { tokenType: "tag", value: "/script", isSC: false },
+// ]
+```
 
 Quick usage:
 
@@ -1357,28 +1456,27 @@ const html = tokenize("<html></html>");
 
 ---
 
-### getBasicAttributes
+### getAttributes
 
 <details>
 <summary>Click to expand</summary>
 
 ```ts
 /**
- * Parse a string token and return an object
- * where the keys are the names of the attributes and the values
- * are the values of the attributes.
- *
- * @param tagStr the tring token
+ * Get attributes from a string token and return an object.
+ * In addition to the base tool, this also filters configured
+ * unsafe attributes.
+ * @param tagStr the string token
  * @param config an optional set of options for unsafe attributes
  * @returns the attributes object
  */
-const getBasicAttributes: (tagStr: string, options) => Record<string, string>;
+const getAttributes: (tagStr: string, config?: Partial<GetAttributesOptions>) => Record<string, string>;
 ```
 
 Quick usage:
 
 ```ts
-import { getBasicAttributes } from "@thednp/domparser";
+import { getAttributes } from "@thednp/domparser";
 
 // define options
 const options = {
@@ -1386,7 +1484,7 @@ const options = {
 };
 
 // use the tokenizer methods
-const attributes = getBasicAttributes(
+const attributes = getAttributes(
   // the target string
   `html id="html" class="html" data-url="https://example.com/api"`,
   // the options
@@ -1405,6 +1503,7 @@ const attributes = getBasicAttributes(
 
 **Other tools you might need to use**:
 
+- `getBaseAttributes: (token: string) => Record<string, string>` - parse the attributes of a tag token without the unsafe attribute filtering;
 - `isRoot: (node: unknown) => boolean` - check if an object is a `RootLike` or `RootNode`;
 - `isNode: (node: unknown) => boolean` - check if an object is any kind of node: root, element, text node, etc.
 - `isTag: (node: unknown) => boolean` - check if an object is an `Element` like node;
@@ -1464,13 +1563,16 @@ DomParser().parseFromString("<html><p><span></p></html>");
 //=> "DomParserError: Mismatched closing tag: </p>. Expected closing tag for <span>."
 ```
 
+The `lenient` option turns these errors into repairs, check the [lenient mode](#domparser---lenient-mode) section for the details.
+
 ## Technical Notes
 
 - an audit of the parser reveals a number of _very strong advantages_: usage of character codes, minimal string operations, no nested loops or lookBacks and single pass processing;
-- **DomParser** will throw a specific error when an unmatched open/closing tag is detected;
+- **DomParser** will throw a specific error when an unmatched open/closing tag is detected, the `lenient` option repairs the markup instead;
+- the serializer is block aware, it never fabricates whitespace around the inline children, only the block level children are placed on their own line;
 - both parser versions will handle self-closing tags and some cases of invalid markup such as `<path />` versus `<path></path>` (cases where both are valid) and `<meta name=".." />` vs `<meta name="..">` (only the second case is valid);
 - parsing HTML markup can lead to heavy memory usage so the tokenizer used by both parsers implements a chunking strategy to avoid memory overload, a default chunk size of 64kB and 128kB maximum token size which, when exceeded, the entire token will be skipped, check the next section for details;
-- the tokenizer will handle other cases of invalid markup like missing single/double quote which will result in stripping **all** attributes, while this sounds harsh, it's actually important to prevent breaking the tree structure; (e.g.: `<html lang="en>` becomes `<html>`);
+- the tokenizer follows the HTML specification for the quoted attribute values: a `>` inside a quoted value does not end the tag and the attributes are kept, a quote only opens a quoted value when it directly follows the `=` sign and a quote inside an unquoted value is a part of that value, an unterminated quoted value drops the incomplete tag, the same way a browser does (e.g.: `<html lang="en>` is dropped);
 - both parser versions should be capable to handle HTML comments `<!-- comment -->` and `<!CDATA>` even if they have other valid tags inside, but considering that nested comments aren't supported in the current HTML5 draft; the comment's usual structure is `{ nodeName: "#comment", nodeValue: "<!-- comment -->" }`; the tokenizer can also handle framework specific hydration comments (e.g.: `<!--[!-->`);
 - another note is that `<!doctype>` tag is always stripped, but **DomParser** will add it to the root node in its `doctype` property, which is similar to the native browser API;
 - if the current DOM tree contains a `<meta charset="utf-8">` **DomParser** will use the `charset` value for the root property `charset`;
@@ -1485,6 +1587,7 @@ This parser uses an efficient chunking strategy to handle large HTML documents:
 - Processes HTML in 64kB chunks to optimize memory usage
 - Limits inline `<script>` and `<style>` content to 128kB
 - Skips content beyond the limit while maintaining valid HTML structure
+- Treats the content of a `<script>` or a `<style>` element as raw text, it ends at the matching closing tag only, the quotes and the backticks inside the content have no meaning
 - Perfect for most web documents while preventing memory issues
 
 For larger scripts and styles, consider using external files with `src` or `href` attributes.

@@ -6,9 +6,9 @@ This file contains information for AI agents working on this codebase.
 
 `@thednp/domparser` is a lightweight TypeScript HTML parser for isomorphic applications. It provides three main components:
 
-- **Parser** — Fast, minimal DOM tree creation (~1.5kB gzipped)
-- **DomParser** — Full DOM-like API with selectors, attributes, and manipulation (~4.1kB gzipped)
-- **DOM** — `Document`-like creation API (~2.6kB gzipped)
+- **Parser** — Fast, minimal DOM tree creation (~2.1kB gzipped)
+- **DomParser** — Full DOM-like API with selectors, attributes, and manipulation (~6.1kB gzipped)
+- **DOM** — `Document`-like creation API (~3.7kB gzipped)
 
 ## Architecture
 
@@ -39,9 +39,7 @@ bench/
 
 ```bash
 pnpm test           # Run tests (vitest, headless browser)
-pnpm check:ts       # TypeScript type checking (tsc --noEmit)
-pnpm lint           # Deno lint + type check
-pnpm build          # Build with tsdown (ESM + CJS)
+pnpm build          # Build the library with vp pack (ESM + CJS)
 pnpm dev            # Serve demo on port 3000
 pnpm bench          # Run all benchmarks (parse, query, serialize, memory)
 pnpm bench:compare-parse    # Compare Parser/DomParser against jsdom
@@ -49,7 +47,7 @@ pnpm bench:compare-selectors # Compare cached vs uncached selector queries
 pnpm bench:update-readme # Refresh the jsdom benchmark blocks in README.md
 ```
 
-**Always run `pnpm test && pnpm check:ts` before committing.**
+**Always run `pnpm test && vp check` before committing.** `vp check` runs the formatter, the linter and the type check.
 
 ## Code Conventions
 
@@ -86,6 +84,32 @@ Root nodes maintain a flat `ALL` array via `register`/`deregister` for fast root
 queries (`querySelector`, `getElementsByTagName`, etc.). Element-level queries traverse
 via `collectSubtree` because elements do not keep descendant registries.
 
+### Tag matching flow
+
+`DomParser` keeps two stacks: the tag stack (the names of the open tags) and the node
+stack (the open elements). Every tag stack entry also stores the depth of the node stack
+it was opened at (`tagDepths`), so a closing tag restores the tree to the exact state of
+its matching open tag, even when filtered or unsafe tags were skipped. The `lenient`
+option repairs the imbalances instead of throwing, every repair is reported through the
+`repairs` array and the `onRepair` callback.
+
+### Serialization flow
+
+`innerHTML`/`outerHTML`/`textContent`/`innerText` are block aware: only the block level
+children (`BLOCK_TAGS`) break the text flow and start their own line, the inline
+children are serialized without any whitespace between them.
+
+### Tokenizer states
+
+The tokenizer keeps three states that decide how a character is read:
+
+- **raw text** — the content of a `<script>` or a `<style>` element ends at its matching
+  closing tag only, the quotes and the backticks inside the content have no meaning;
+- **tag** — inside a tag only `"`, `'`, `<`, `=` and `>` can change the state, the rest is
+  inert;
+- **attribute value** — the value of an attribute is quoted only when the quote follows the
+  equals sign, a `>` inside a quoted value does not end the tag.
+
 ## Testing
 
 - Single test file: `test/index.test.ts`
@@ -109,8 +133,10 @@ Key devDependencies:
 1. **`this` binding** — `createElement`, `getElementById`, etc. must be called on the root node instance. Destructuring detaches `this`.
 2. **Tag case** — `nodeName` is always uppercase; `tagName` preserves original case. Use `toLowerCase()` for comparisons.
 3. **Self-closing tags** — Check both `isSC` flag AND `selfClosingTags` set. SVG `<path />` is valid but `<div />` is not.
-4. **Script/style content** — Tokenized as raw text up to 128KB limit. Content beyond limit is silently skipped.
-5. **Attribute quotes** — Missing quotes in HTML attributes causes ALL attributes on that tag to be stripped.
+4. **Script/style content** — Tokenized as raw text up to 128KB limit. Content beyond limit is silently skipped. The raw text ends at the matching closing tag, the quotes inside the content have no meaning. The name of the closing tag must end at a delimiter, `</scriptx>` does not close a script.
+5. **Attribute quotes** — The value of an attribute is quoted only when the quote follows the equals sign. A `>` inside a quoted value does not end the tag, an unterminated quoted value drops the tag.
+6. **Whitespace** — The tokenizer drops the whitespace only text nodes and trims the text nodes, use `preserveWhitespace` to keep them.
+7. **Serializer** — The serializer never fabricates whitespace, the output of a document is not the source markup anymore, it is the tree.
 
 ## Publish Check
 
@@ -123,3 +149,8 @@ Run this checklist before every release / publish:
 5. **GitHub workflows** — `.github/workflows/ci.yml` and `.github/workflows/publish.yml` are functional. `playwright install` step must appear **only if** `playwright` is listed in `package.json` dependencies (not devDependencies). Currently neither workflow uses playwright — do not add it unless it becomes a declared dependency.
 6. **No Deno tooling** — Remove all `deno fmt`, `deno lint`, `deno lint --fix` references from `package.json` scripts and CI workflows. Confirm no `deno` entries remain in devDependencies or workflow setup steps.
 7. **Installation order in docs** — `README.md` and every `*.md` doc must list package managers in this exact order: **npm**, **pnpm**, **bun**, **vp (vite+)**. Do not reorder or omit any.
+
+## Harness Information
+
+- use `TMP` folder to create special harness needed for testing.
+- never use `/tmp` at root, we might break the operating system functionality.

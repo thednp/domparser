@@ -4,6 +4,57 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-09
+
+### Added
+
+- **Lenient parsing mode** — `DomParser({ lenient: true })` repairs imbalanced markup instead of throwing: a closing tag that matches an ancestor implicitly closes the tags below it, a closing tag without an open tag is discarded, tags left open at the end of the input are closed implicitly and tags without a name are skipped.
+- **Repair diagnostics** — The parse result carries a `repairs` array with one entry per repair (`implicit-close`, `discard-closer`, `unclosed-eof`, `invalid-tag`), the `onRepair` option receives every repair as it happens.
+- **Repair warnings** — Every repair is reported with `console.warn`, the first 10 repairs are printed one by one and the remaining ones are summarized in a single line. Passing `onRepair` replaces the console output.
+- **`innerText` accessor** — The rendered text of a node, the way a browser renders it: block level elements break the text flow, inline elements do not, whitespace runs collapse into a single space, `<br>` breaks the line, `<script>`/`<style>`/comments are not rendered and the whitespace of `<pre>` elements and their descendants is kept.
+- **`preformatted` accessor** — `true` for the nodes of a `<pre>`/`<textarea>` element and for their descendants, it tells the consumers that the whitespace of a node is meaningful.
+- **Whitespace preservation** — `DomParser({ preserveWhitespace: true })` and `tokenize(html, { preserveWhitespace: true })` keep the whitespace only text nodes and the original whitespace of the text nodes, the default behavior is unchanged.
+
+### Changed
+
+- **Serializer: block aware output** — `innerHTML` and `outerHTML` no longer fabricate indentation and line breaks around inline children, only block level children are placed on their own line. The markup of a document is reproduced as it was parsed.
+- **`textContent`: block aware output** — A line break is only added at block level boundaries and at `<br>` elements, the text of inline elements is no longer split into multiple lines.
+- **`textContent`: no comments** — The comment nodes are no longer part of the text content, the same way the native DOM API does it.
+- **Tag matching: stack depths** — The open tags keep the depth of the node stack they were opened at, so a closing tag restores the tree to the exact state of its matching open tag, even when filtered or unsafe tags are involved.
+- **Tokenizer: allocation-free hot path** — Removed per-tag array allocations and closures: `COM_START.find`/`specialTags.find` replaced with direct `startsWith` checks, `token.split(/\s/)` replaced by an index scan, and the `!doctype` check no longer lowercases the full token.
+- **Tokenizer: direct source indexing** — The chunk loop reads characters from the source string directly instead of slicing every 64KB chunk, and exported helpers are no longer called per character.
+- **Tokenizer: text run jump** — Text between tags is skipped with a single `indexOf("<")` instead of a character-by-character scan. Text runs are the bulk of a typical document, this removes most of the tokenizer iterations.
+- **Tokenizer: inert character fast path** — Inside a tag only `"`, `'`, `<`, `=` and `>` can change the tokenizer state, every other character is now skipped by a single table lookup.
+- **Tokenizer: per-tag dispatch by first character** — The `pre`, `script`, `style` and `!doctype` checks are guarded by the first character code of the token, and the tag name is only extracted for malformed quoted tags.
+- **`getBaseAttributes`: index-based scanner** — Attribute names and values are scanned by index instead of running a regular expression over a whitespace-split string. Output is unchanged, including malformed quotes, unquoted values, and `/` separators.
+- **`getBaseAttributes`: whitespace table** — Whitespace detection uses a 256 entry `Uint8Array` table plus explicit range checks for the exotic code points above `0xFF`.
+- **`getTagCase` cache** — Tag name case variants (lower case, upper case, component flag) are cached in a bounded `Map`, removing three string allocations per tag.
+- **`getTagName` helper** — `Parser` and `DomParser` extract tag names with an index scan instead of `value.split(/[\s/>]/)[0]`.
+- **`getAttributes` iteration** — Uses `for...in` over the base attributes object instead of `Object.entries()`, and returns the base attributes directly when no unsafe attributes are configured.
+- **`DomParser` shared node prototypes** — Element, root, and text/comment nodes now inherit methods and non-enumerable accessors from shared prototypes. Per-node closures and repeated `Object.defineProperties()` calls are replaced with a few symbol-backed state fields, removing the dominant allocation cost of `createElement`/`appendChild`.
+- **`DomParser` registry state** — The document a node registers with is tracked separately from its public `ownerDocument`, so direct children of the root still register in `root.all` and `remove()`/`replaceChildren()` keep the flat registry in sync.
+- **`DomParser` attribute map** — The attribute object is converted to the node `Map` with a single `Object.keys()` pass instead of `new Map(Object.entries(...))`, which allocated an array of pairs per element.
+- **`DomParser` property definitions** — The four per-node accessors are defined with `Object.defineProperty` instead of `Object.defineProperties`, which is measurably cheaper per element.
+- **Node shape note** — Own enumerable data properties (`nodeName`, `tagName`, `attributes`, `childNodes`, `children`, `id`, `className`, etc.) and JSON output are unchanged. Methods and lifecycle accessors are now inherited, so `Object.keys()` no longer lists method names.
+- **Bundle size** — The minified and gzipped size of the entry points grew with the feature set and the tokenizer fixes: `Parser` ~1.5kB → ~2.1kB, `DomParser` ~4.1kB → ~6.1kB, `DOM` ~2.6kB → ~3.7kB. The growth is the spec accurate tokenizer (raw text elements, quoted attribute values, the whitespace and tag character tables), the index based attribute scanner that replaced the regular expression and the new DOM API features.
+
+Performance on the benchmark fixtures vs `v0.1.9`: `Parser` ~2.6–3.8× faster, `DomParser` ~4.6–6.3× faster, queries ~9.8–15.5× faster, serialization ~1.9–2.5× faster, and retained heap ~7–8× lower.
+
+### Fixed
+
+- **Raw text elements** — The content of a `<script>` or a `<style>` element is raw text, only the matching closing tag ends it. The quotes and the backticks inside the content have no meaning, an unbalanced one no longer swallows the rest of the document. A `</style>` inside a `<script>` no longer ends the script, the closing tag is matched case insensitively and the character that follows it is no longer dropped.
+- **Raw text closing tags** — The name of the closing tag must end at a delimiter, `</scriptx>` does not close a `<script>` element. A raw text element that is never closed keeps the rest of the source as its content, the same way a browser does. The attributes of the closing tag are ignored, a `>` inside a quoted value of the closing tag does not end it.
+- **Quoted attribute values** — A `>` inside a quoted attribute value no longer ends the tag, the attributes of the tag are kept. The value of an attribute is quoted only when the quote follows the equals sign, a quote inside an unquoted value is a part of that value. An unterminated quoted value drops the tag, the same way a browser does.
+- **Tag names** — The name of a tag is compared case insensitively, `<SCRIPT>` is a script element and `<scripture>` is not. The whitespace of a `<PRE>` element is preserved, the same way the whitespace of a `<pre>` element is.
+- **`before()`/`after()` child types** — Signatures now accept `string`/`number` children (`MaybeChildNodeList`), matching the runtime conversion to text/comment nodes. `append()`/`appendChild()` still require real nodes.
+- **`isNode()` root arguments** — Accepts `RootNode`/`RootLike` values, which the guard already handled at runtime.
+- **Test file type safety** — Catch variables are narrowed before reading `message`, and `null` guard probes use explicit casts.
+- **Invalid tag names** — `<></>` and `< />` no longer throw a `TypeError` while reading `toUpperCase` of an empty tag name. `DomParser` reports `DomParserError: Invalid tag name.`, the lightweight `Parser` skips the token.
+- **Empty text nodes** — An empty `<script></script>` or `<style></style>` block no longer creates an empty text node, in the `DomParser` and in the lightweight `Parser`, the same way a browser does not.
+- **Closing tags with attributes** — The attributes of a closing tag are ignored, `</div class="y">` closes the `<div>` element, the same way a browser does it. The strict mode does not throw for it anymore.
+- **Chunk boundaries** — The raw text closing tag of a `<script>` or a `<style>` element can end after the current chunk, the source that was consumed with it is no longer read again. The output of the tokenizer does not depend on the `chunkSize` option anymore.
+- **Text runs without a tag** — A source that holds no more tags is scanned once, the tokenizer does not search the rest of the source for every chunk anymore.
+
 ## [0.2.1] - 2026-12-06
 
 ### Fixed
