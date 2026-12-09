@@ -2,5 +2,6 @@
 node_modules
 experiments
 coverage
+TMP
 test/_screenshots_
 .vitest/
