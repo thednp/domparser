@@ -4,6 +4,7 @@ import type {
   ChildNode,
   DOMNode,
   DomParserOptions,
+  DomParserRepair,
   DomParserResult,
   GetAttributesOptions,
   RootNode,
@@ -12,6 +13,8 @@ import type {
 import {
   DOM_ERROR,
   getAttributes,
+  getTagCase,
+  getTagName,
   isObj,
   selfClosingTags,
   startsWith,
@@ -19,6 +22,30 @@ import {
   toLowerCase,
   toUpperCase,
 } from "./util.ts";
+
+/**
+ * The maximum number of repair warnings written to the console per parse,
+ * the remaining repairs are reported as a single summary line.
+ */
+const MAX_REPAIR_WARNINGS = 10;
+
+/**
+ * Builds the console warning for a repair.
+ * @param repair The repair to describe.
+ * @returns The warning message.
+ */
+const repairMessage = (repair: DomParserRepair): string => {
+  switch (repair.type) {
+    case "implicit-close":
+      return `Implicitly closed <${repair.tag}>.`;
+    case "discard-closer":
+      return `Discarded closing tag </${repair.tag}>.`;
+    case "unclosed-eof":
+      return `Implicitly closed <${repair.tag}> at the end of the document.`;
+    default:
+      return "Discarded a tag without a name.";
+  }
+};
 
 /**
  * **DomParser**
@@ -67,7 +94,8 @@ export const DomParser = (config?: Partial<DomParserOptions>) => {
   let unsafeAttrs = new Set<string>();
 
   // Apply config
-  const { filterTags, filterAttrs, onNodeCallback } = config || {};
+  const { filterTags, filterAttrs, onNodeCallback, lenient, onRepair, preserveWhitespace } =
+    config || {};
   if (filterTags?.length) unsafeTags = new Set(filterTags.map(toLowerCase));
   if (filterAttrs?.length) unsafeAttrs = new Set(filterAttrs.map(toLowerCase));
   const getAttrOptions = { unsafeAttrs } as GetAttributesOptions;
@@ -79,15 +107,57 @@ export const DomParser = (config?: Partial<DomParserOptions>) => {
         throw new Error(`${DOM_ERROR} 1st parameter is not a string.`);
       }
       const root = createDocument();
-      if (!htmlString) return { root, components: [], tags: [] };
+      const repairs: DomParserRepair[] = [];
+      // a previous parse may have left the parser in an unsafe state
+      unsafeTagDepth = 0;
+      if (!htmlString) return { root, components: [], tags: [], repairs };
 
       const stack: (RootNode | DOMNode)[] = [root];
       const tagStack: string[] = [];
+      // the node stack depth of every open tag, it tells how many levels of the
+      // node stack have to be popped when the tag is closed
+      const tagDepths: number[] = [];
       const components = new Set<string>();
       const tags = new Set<string>();
-      const tokens = tokenize(htmlString);
+      const tokens = tokenize(htmlString, { preserveWhitespace });
       const tLen = tokens.length;
       let newNode: ChildNode;
+      // how many repair warnings were written to the console
+      let warnings = 0;
+
+      /**
+       * Closes the open tags down to and including the tag at the given index.
+       * @param index The index of the tag to close in the tag stack.
+       */
+      const closeTags = (index: number) => {
+        // pop the node stack back to the depth the closed tag was opened at
+        const depth = tagDepths[index];
+        while (stack.length > depth) stack.pop();
+        // release the unsafe depth of every closed tag
+        for (let d = tagStack.length - 1; d >= index; d -= 1) {
+          if (unsafeTags.has(tagStack[d])) unsafeTagDepth -= 1;
+        }
+        tagStack.length = index;
+        tagDepths.length = index;
+      };
+
+      /**
+       * Records a repair and reports it to the console or the repair callback.
+       * @param type The repair type.
+       * @param tag The affected tag name, always lowercase.
+       */
+      const report = (type: DomParserRepair["type"], tag: string) => {
+        const repair: DomParserRepair = { type, tag: toLowerCase(tag) };
+        repairs.push(repair);
+        if (onRepair) {
+          onRepair(repair);
+          return;
+        }
+        if (warnings < MAX_REPAIR_WARNINGS) {
+          warnings++;
+          console.warn(`[domparser] ${repairMessage(repair)}`);
+        }
+      };
 
       for (let i = 0; i < tLen; i += 1) {
         const { tokenType, value, isSC } = tokens[i];
@@ -98,11 +168,29 @@ export const DomParser = (config?: Partial<DomParserOptions>) => {
           continue;
         }
 
+        // Skip empty text/comment tokens: the tokenizer emits one for an empty
+        // <script></script> / <style></style> block, and an empty value would
+        // otherwise be mistaken for an invalid tag name
+        if (!value && (tokenType === "text" || tokenType === "comment")) continue;
+
         const currentParent = stack[stack.length - 1];
-        const isClosing = startsWith(value, "/");
-        const tagName = isClosing ? value.slice(1) : value.split(/[\s/>]/)[0];
-        const tagNameLower = toLowerCase(tagName);
+        // Only *tag* tokens have a tag name to validate. Text and comment tokens
+        // are frequently text runs that begin with whitespace or "/" (for example
+        // the "create" run inside a highlighted command line), and must not be
+        // probed for a tag name at all.
+        const isTagToken = tokenType === "tag";
+        const isClosing = isTagToken && startsWith(value, "/");
+        // the attributes of a closing tag are ignored, the browsers match the
+        // name of the tag only
+        const tagName = isTagToken ? getTagName(isClosing ? value.slice(1) : value, true) : "";
+        if (isTagToken && !tagName) {
+          if (!lenient) throw new Error(`${DOM_ERROR} Invalid tag name.`);
+          report("invalid-tag", value);
+          continue;
+        }
+        const { lower: tagNameLower, component } = getTagCase(tagName);
         const isSelfClosing = isSC || selfClosingTags.has(tagNameLower);
+        const isUnsafe = unsafeTags.has(tagNameLower);
 
         // Tag Matching Detection Logic
         if (tokenType === "tag" && !isSelfClosing) {
@@ -110,35 +198,42 @@ export const DomParser = (config?: Partial<DomParserOptions>) => {
           if (!isClosing) {
             // Push tag name onto the tag stack
             tagStack.push(tagNameLower);
+            tagDepths.push(stack.length);
+            if (isUnsafe) unsafeTagDepth += 1;
             // Closing Tag
           } else {
-            // Pop the last opened tag
-            const expectedTag = tagStack.pop();
-            if (expectedTag !== tagNameLower) {
-              if (expectedTag === undefined) {
-                throw new Error(
-                  `${DOM_ERROR} Mismatched closing tag: </${tagName}>. No open tag found.`,
-                );
-              } else {
-                throw new Error(
-                  `${DOM_ERROR} Mismatched closing tag: </${tagName}>. Expected closing tag for <${expectedTag}>.`,
-                );
+            const topTag = tagStack[tagStack.length - 1];
+            if (topTag === tagNameLower) {
+              // Balanced: close the tag
+              closeTags(tagStack.length - 1);
+            } else if (lenient) {
+              // Repair instead of throwing
+              const matchIndex = tagStack.lastIndexOf(tagNameLower);
+              if (matchIndex === -1) {
+                // No open tag to match: discard the closing tag
+                report("discard-closer", tagNameLower);
+                continue;
               }
+              // Implicitly close every tag opened after the matched ancestor,
+              // reported innermost-first so the log reads like a browser would unwind
+              for (let d = tagStack.length - 1; d > matchIndex; d -= 1) {
+                report("implicit-close", tagStack[d]);
+              }
+              closeTags(matchIndex);
+            } else if (topTag === undefined) {
+              throw new Error(
+                `${DOM_ERROR} Mismatched closing tag: </${tagName}>. No open tag found.`,
+              );
+            } else {
+              throw new Error(
+                `${DOM_ERROR} Mismatched closing tag: </${tagName}>. Expected closing tag for <${topTag}>.`,
+              );
             }
           }
         }
 
         // Skip unsafe tags AND their children
-        if (unsafeTags.has(tagNameLower)) {
-          if (!isSelfClosing) {
-            if (!isClosing) {
-              unsafeTagDepth++;
-            } else {
-              unsafeTagDepth--;
-            }
-          }
-          continue;
-        }
+        if (isUnsafe) continue;
 
         // Don't process anything while inside unsafe tags
         if (unsafeTagDepth > 0) continue;
@@ -150,9 +245,7 @@ export const DomParser = (config?: Partial<DomParserOptions>) => {
         }
 
         // Register tag/component type
-        (tagName[0] === toUpperCase(tagName[0]) || tagName.includes("-") ? components : tags).add(
-          tagName,
-        );
+        (component ? components : tags).add(tagName);
 
         if (!isClosing) {
           const attributes = getAttributes(value, getAttrOptions);
@@ -167,22 +260,36 @@ export const DomParser = (config?: Partial<DomParserOptions>) => {
           }
 
           if (!isSelfClosing) stack.push(newNode);
-        } else if (!isSelfClosing && stack.length > 1) {
-          stack.pop();
         }
       }
 
       // Check for unclosed tags at the end
       // an edge case where end tag is malformed `</incomplete`
       if (tagStack.length > 0) {
-        const unclosedTag = tagStack.pop();
-        throw new Error(`${DOM_ERROR} Unclosed tag: <${unclosedTag}>.`);
+        if (!lenient) {
+          const unclosedTag = tagStack[tagStack.length - 1];
+          throw new Error(`${DOM_ERROR} Unclosed tag: <${unclosedTag}>.`);
+        }
+        // Lenient: close them implicitly, the tree is already complete because
+        // nodes are appended on creation, not on close, reported innermost-first
+        for (let d = tagStack.length - 1; d >= 0; d -= 1) {
+          report("unclosed-eof", tagStack[d]);
+        }
+        tagStack.length = 0;
+        tagDepths.length = 0;
+      }
+
+      if (!onRepair && repairs.length > MAX_REPAIR_WARNINGS) {
+        console.warn(
+          `[domparser] ${repairs.length - MAX_REPAIR_WARNINGS} further repair(s) were suppressed.`,
+        );
       }
 
       return {
         root,
         components: Array.from(components),
         tags: Array.from(tags),
+        repairs,
       } satisfies DomParserResult;
     },
   };

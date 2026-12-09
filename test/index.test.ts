@@ -1,8 +1,11 @@
 import {
   DOMNode,
   getAttributes,
+  getTagCase,
+  getTagName,
   Parser,
   DomParser,
+  DomParserRepair,
   TextNode,
   selectorCache,
   NodeLike,
@@ -13,6 +16,8 @@ import {
   isTag,
   isPrimitive,
   fromCharCode,
+  charCodeAt,
+  endsWith,
 } from "../src/index";
 import { describe, expect, test } from "vite-plus/test";
 
@@ -54,7 +59,7 @@ describe(`Test DOMParser`, () => {
 
     expect(doc.parentElement).toBeUndefined();
     // expect(doc.documentElement?.outerHTML.length).toEqual(629);
-    expect(doc.documentElement?.outerHTML.length).toEqual(541);
+    expect(doc.documentElement?.outerHTML.length).toEqual(472);
     expect(doc.all.length).toEqual(15);
     expect(doc.head?.children[2].childNodes[0].ownerDocument).toEqual(doc);
     expect((doc.head?.parentNode as DOMNode).tagName).toEqual("html");
@@ -107,6 +112,15 @@ describe(`Test DOMParser`, () => {
     doc.body?.append(duplicate);
     doc.body?.removeChild(duplicate);
     doc.body?.removeChild(duplicate);
+    // re-appending a detached node keeps its prototype and placement
+    const moved = doc.createElement("u", { id: "moved" });
+    doc.body?.append(moved);
+    doc.body?.removeChild(moved);
+    doc.body?.append(moved);
+    const movedText = doc.createTextNode("moved text");
+    doc.body?.append(movedText);
+    doc.body?.removeChild(movedText);
+    doc.body?.append(movedText);
   });
 
   test(`Test DOM methods`, () => {
@@ -223,7 +237,7 @@ describe(`Test DOMParser`, () => {
       doc.body?.closest();
     } catch (er) {
       expect(er).toBeDefined();
-      expect(er.message).toEqual("DomError: selector must be a string");
+      expect((er as Error).message).toEqual("DomError: selector must be a string");
     }
 
     expect(doc.body?.contains(doc.querySelector("h1") as DOMNode)).toBeTruthy();
@@ -239,7 +253,9 @@ describe(`Test DOMParser`, () => {
       doc.body?.contains();
     } catch (er) {
       expect(er).toBeDefined();
-      expect(er.message).toEqual("DomError: the childNode parameter must be a valid DOMNode");
+      expect((er as Error).message).toEqual(
+        "DomError: the childNode parameter must be a valid DOMNode",
+      );
     }
 
     doc.body?.replaceChildren(
@@ -274,12 +290,18 @@ describe(`Test DOMParser`, () => {
     expect(doc3.root.querySelector("#replacement")).toBeNull();
     expect(doc3.root.all.length).toEqual(1);
 
+    // non-node children passed to createElement are ignored
+    const nonNodeChild = doc3.root.createElement("div", { id: "non-node" }, {} as never);
+    expect(nonNodeChild.children.length).toEqual(0);
+
     try {
       // @ts-expect-error
       doc.body?.removeChild({});
     } catch (er) {
       expect(er).toBeDefined();
-      expect(er.message).toEqual("DomError: the childNode parameter must be a valid ChildNode");
+      expect((er as Error).message).toEqual(
+        "DomError: the childNode parameter must be a valid ChildNode",
+      );
     }
 
     // edge case, test cache
@@ -464,6 +486,28 @@ describe(`Test DOMParser`, () => {
   test(`Test #text node`, () => {
     expect(getAttributes("")).toEqual({});
     expect(getAttributes("img / src='x'")).toEqual({ src: "x" });
+    expect(getAttributes("input type=text disabled")).toEqual({ type: "text", disabled: "" });
+    expect(getAttributes("x a = b")).toEqual({ a: "", b: "" });
+    expect(getAttributes("x a= b")).toEqual({ a: "", b: "" });
+    // whitespace variants between tag name and attributes
+    expect(getAttributes("x\ta=1")).toEqual({ a: "1" });
+    expect(getAttributes("x\na=1")).toEqual({ a: "1" });
+    expect(getAttributes("x\ra=1")).toEqual({ a: "1" });
+    expect(getAttributes("x\u00a0a=1")).toEqual({ a: "1" });
+    expect(getAttributes("x\u1680a=1")).toEqual({ a: "1" });
+    expect(getAttributes("x\u2000a=1")).toEqual({ a: "1" });
+    expect(getAttributes("x\u200aa=1")).toEqual({ a: "1" });
+    expect(getAttributes("x\u2028a=1")).toEqual({ a: "1" });
+    expect(getAttributes("x\u2029a=1")).toEqual({ a: "1" });
+    expect(getAttributes("x\u202fa=1")).toEqual({ a: "1" });
+    expect(getAttributes("x\u205fa=1")).toEqual({ a: "1" });
+    expect(getAttributes("x\u3000a=1")).toEqual({ a: "1" });
+    expect(getAttributes("x\ufeffa=1")).toEqual({ a: "1" });
+    expect(getAttributes("x  ")).toEqual({});
+    expect(getAttributes("x a=")).toEqual({ a: "" });
+    expect(getAttributes('x a="b')).toEqual({ a: "", '"b': "" });
+    expect(getAttributes("x a=1", { unsafeAttrs: new Set() })).toEqual({ a: "1" });
+    expect(getAttributes("x a=1 b=2", { unsafeAttrs: new Set(["b"]) })).toEqual({ a: "1" });
     expect(Parser().parseFromString("Some text node").root.children[0]).toEqual({
       nodeName: "#text",
       nodeValue: "Some text node",
@@ -482,6 +526,377 @@ describe(`Test DOMParser`, () => {
       Parser().parseFromString("<!-- this is a comment <span>with a span</span> -->").root.children
         .length,
     ).toEqual(1);
+  });
+
+  test(`Test tag name cache`, () => {
+    const names = Array.from({ length: 600 }, (_, index) => `xtag${index}`);
+    const markup = names.map((name) => `<${name}></${name}>`).join("");
+    const { tags } = Parser().parseFromString(markup);
+    expect(tags.length).toEqual(names.length);
+    expect(tags[0]).toEqual("xtag0");
+    expect(tags[names.length - 1]).toEqual("xtag599");
+    expect(getTagCase("div")).toEqual({
+      lower: "div",
+      upper: "DIV",
+      component: false,
+    });
+    expect(getTagCase("Div")).toEqual({
+      lower: "div",
+      upper: "DIV",
+      component: true,
+    });
+    expect(getTagCase("my-element")).toEqual({
+      lower: "my-element",
+      upper: "MY-ELEMENT",
+      component: true,
+    });
+    // the tag name ends at the whitespace or at the slash
+    expect(getTagName('div class="a"')).toEqual("div");
+    expect(getTagName('div class="a"', true)).toEqual("div");
+    expect(getTagName("path/", true)).toEqual("path");
+    expect(getTagName("path/")).toEqual("path/");
+  });
+
+  test(`Test invalid tag names`, () => {
+    const light = Parser().parseFromString("<div></></div>");
+    expect(light.root.children.length).toEqual(1);
+    expect(light.root.children[0].nodeName).toEqual("DIV");
+    expect(light.tags).toEqual(["div"]);
+    expect(() => DomParser().parseFromString("<div></></div>")).toThrow(
+      "DomParserError: Invalid tag name.",
+    );
+    expect(() => DomParser().parseFromString("<div>< /></div>")).toThrow(
+      "DomParserError: Invalid tag name.",
+    );
+  });
+
+  test(`Test lenient mode`, () => {
+    const parser = DomParser({ lenient: true });
+
+    // a closing tag that matches an ancestor closes everything below it
+    const implicit = parser.parseFromString("<div><span><em>x</em></div>");
+    expect(implicit.repairs).toEqual([{ type: "implicit-close", tag: "span" }]);
+    expect(implicit.root.children.length).toEqual(1);
+    expect(implicit.root.children[0].nodeName).toEqual("DIV");
+    expect(implicit.root.children[0].children.length).toEqual(1);
+    expect(implicit.root.children[0].children[0].nodeName).toEqual("SPAN");
+
+    // a closing tag without an open tag is discarded
+    const discarded = parser.parseFromString("<div>x</div></span>");
+    expect(discarded.repairs).toEqual([{ type: "discard-closer", tag: "span" }]);
+    expect(discarded.root.children.length).toEqual(1);
+
+    // tags left open at the end of the document are closed implicitly
+    const unclosed = parser.parseFromString("<div><span>x");
+    expect(unclosed.repairs).toEqual([
+      { type: "unclosed-eof", tag: "span" },
+      { type: "unclosed-eof", tag: "div" },
+    ]);
+    expect(unclosed.root.children.length).toEqual(1);
+    expect(unclosed.root.children[0].children.length).toEqual(1);
+
+    // tags without a name are discarded
+    const invalid = parser.parseFromString("<div></></div>");
+    expect(invalid.repairs).toEqual([{ type: "invalid-tag", tag: "" }]);
+    expect(invalid.root.children.length).toEqual(1);
+
+    // an empty script block emits an empty text token
+    const empty = parser.parseFromString("<script></script>");
+    expect(empty.repairs).toEqual([]);
+    expect(empty.root.children.length).toEqual(1);
+
+    // a filtered tag that is closed by an ancestor is repaired as well
+    const filtered = DomParser({ lenient: true, filterTags: ["iframe"] });
+    const filteredResult = filtered.parseFromString("<div><iframe>x</div>");
+    expect(filteredResult.repairs).toEqual([{ type: "implicit-close", tag: "iframe" }]);
+    expect(filteredResult.root.children.length).toEqual(1);
+
+    // strict mode still throws and reports no repairs
+    const strict = DomParser();
+    expect(strict.parseFromString("<div></div>").repairs).toEqual([]);
+    expect(() => strict.parseFromString("<div><span></div>")).toThrow(
+      "DomParserError: Mismatched closing tag: </div>. Expected closing tag for <span>.",
+    );
+    expect(() => strict.parseFromString("</div>")).toThrow(
+      "DomParserError: Mismatched closing tag: </div>. No open tag found.",
+    );
+    expect(() => strict.parseFromString("<div>")).toThrow("DomParserError: Unclosed tag: <div>.");
+  });
+
+  test(`Test closing tags with attributes`, () => {
+    // the attributes of a closing tag are ignored, the browsers match the name
+    // of the tag only
+    const light = Parser().parseFromString(`<div>x</div class="y">`);
+    expect(light.root.children.length).toEqual(1);
+    expect(light.root.children[0].nodeName).toEqual("DIV");
+    expect(light.root.children?.[0]?.children?.length).toEqual(1);
+
+    const dom = DomParser().parseFromString(`<div>x</div class="y">`);
+    expect(dom.root.children.length).toEqual(1);
+    expect(dom.root.children[0].nodeName).toEqual("DIV");
+    expect(dom.root.children[0].childNodes.length).toEqual(1);
+    expect(dom.root.children[0].childNodes[0].nodeValue).toEqual("x");
+
+    const lenient = DomParser({ lenient: true }).parseFromString(`<div>x</div class="y">`);
+    expect(lenient.repairs).toEqual([]);
+    expect(lenient.root.children.length).toEqual(1);
+  });
+
+  test(`Test empty text nodes`, () => {
+    // an empty script block does not create an empty text node, the same way a
+    // browser does not create one
+    const light = Parser().parseFromString("<div><script></script>x</div>");
+    expect(light.root.children[0]?.children?.length).toEqual(2);
+    expect(light?.root?.children[0]?.children?.[0]?.nodeName).toEqual("SCRIPT");
+    expect(light?.root?.children?.[0]?.children?.[0]?.children?.length).toEqual(0);
+    expect(light?.root?.children?.[0]?.children?.[1]?.nodeName).toEqual("#text");
+    expect(light?.root?.children?.[0]?.children?.[1]?.nodeValue).toEqual("x");
+
+    const dom = DomParser().parseFromString("<div><style></style>x</div>");
+    expect(dom.root.children[0].childNodes.length).toEqual(2);
+    expect(dom.root.children[0].childNodes[0].nodeName).toEqual("STYLE");
+    // @ts-expect-error - yea
+    expect(dom.root.children[0]?.childNodes?.[0]?.childNodes?.length).toEqual(0);
+    expect(dom.root.children[0].childNodes[1].nodeValue).toEqual("x");
+  });
+
+  test(`Test chunk boundaries`, () => {
+    const source = "<script>a</script x=<y>rest";
+    const reference = tokenize(source);
+    // the raw text closing tag can end after the chunk, the source that was
+    // consumed with it must not be read again
+    for (let chunkSize = 4; chunkSize <= 40; chunkSize += 1) {
+      expect(tokenize(source, { chunkSize })).toEqual(reference);
+    }
+
+    // a source without any tag is a single text token
+    expect(tokenize("plain text without tags", { chunkSize: 8 })).toEqual([
+      { tokenType: "text", value: "plain text without tags", isSC: false },
+    ]);
+
+    // a text run that ends after the chunk continues in the next chunk
+    const marked = "<div>text<span>x</span></div>";
+    const markedReference = tokenize(marked);
+    for (let chunkSize = 4; chunkSize <= 40; chunkSize += 1) {
+      expect(tokenize(marked, { chunkSize })).toEqual(markedReference);
+    }
+  });
+
+  test(`Test lenient mode warnings`, () => {
+    const warnings: string[] = [];
+    const original = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.join(" "));
+    };
+    try {
+      const parser = DomParser({ lenient: true });
+      parser.parseFromString("<div><span></div>");
+      expect(warnings).toEqual(["[domparser] Implicitly closed <span>."]);
+    } finally {
+      console.warn = original;
+    }
+
+    // the repair callback replaces the console warnings
+    const repairs: DomParserRepair[] = [];
+    const quiet = DomParser({
+      lenient: true,
+      onRepair: (repair) => repairs.push(repair),
+    });
+    const quietWarnings: string[] = [];
+    console.warn = (...args: unknown[]) => {
+      quietWarnings.push(args.join(" "));
+    };
+    try {
+      quiet.parseFromString("<div><span></div>");
+    } finally {
+      console.warn = original;
+    }
+    expect(quietWarnings).toEqual([]);
+    expect(repairs).toEqual([{ type: "implicit-close", tag: "span" }]);
+  });
+
+  test(`Test lenient mode warning cap`, () => {
+    const warnings: string[] = [];
+    const original = console.warn;
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args.join(" "));
+    };
+    try {
+      const parser = DomParser({ lenient: true });
+      const markup = Array.from({ length: 15 }, (_, index) => `<div${index}>`).join("");
+      parser.parseFromString(markup);
+    } finally {
+      console.warn = original;
+    }
+    expect(warnings.length).toEqual(11);
+    expect(warnings[0]).toEqual(
+      "[domparser] Implicitly closed <div14> at the end of the document.",
+    );
+    expect(warnings[10]).toEqual("[domparser] 5 further repair(s) were suppressed.");
+  });
+
+  test(`Test block aware serialization`, () => {
+    const parse = (html: string) => DomParser().parseFromString(html).root.children[0];
+
+    // block level children are placed on their own line
+    const blocks = parse("<div><p>a</p><p>b</p></div>");
+    expect(blocks.outerHTML).toEqual("<div>\n  <p>a</p>\n  <p>b</p>\n</div>");
+    expect(blocks.innerHTML).toEqual("<p>a</p>\n<p>b</p>");
+
+    // inline children are serialized without any whitespace between them
+    const inline = parse("<div>Hello<b>world</b></div>");
+    expect(inline.outerHTML).toEqual("<div>Hello<b>world</b></div>");
+    expect(inline.textContent).toEqual("Helloworld");
+
+    // the whitespace of a code block is not fabricated anymore
+    const code = parse("<pre><code><span>npx</span><span>sv</span></code></pre>");
+    expect(code.outerHTML).toEqual("<pre><code><span>npx</span><span>sv</span></code></pre>");
+
+    // a list keeps one item per line
+    const list = parse("<ul><li>one</li><li>two</li></ul>");
+    expect(list.outerHTML).toEqual("<ul>\n  <li>one</li>\n  <li>two</li>\n</ul>");
+
+    // text after a block level child starts a new line
+    const mixed = parse("<div><p>a</p>tail<span>b</span></div>");
+    expect(mixed.textContent).toEqual("a\ntailb");
+
+    // comments are not serialized
+    const commented = parse("<div><!-- c --><span>a</span></div>");
+    expect(commented.outerHTML).toEqual("<div><span>a</span></div>");
+
+    // comments are not part of the text content
+    expect(commented.textContent).toEqual("a");
+  });
+
+  test(`Test innerText`, () => {
+    const parse = (html: string) => DomParser().parseFromString(html).root.children[0];
+
+    // block level children break the text flow
+    expect(parse("<ul><li>one</li><li>two</li></ul>").innerText).toEqual("one\ntwo");
+    expect(parse("<div><p>a</p>tail<span>b</span></div>").innerText).toEqual("a\ntailb");
+
+    // a line break element breaks the text flow
+    expect(parse("<div>a<br>b</div>").innerText).toEqual("a\nb");
+
+    // whitespace runs collapse into a single space
+    expect(parse("<div>  lots   of \n space  </div>").innerText).toEqual("lots of space");
+
+    // script and style are not rendered
+    expect(
+      parse("<div><script>var x = 1;</script><style>a { color: red }</style><p>text</p></div>")
+        .innerText,
+    ).toEqual("text");
+
+    // comments are not rendered
+    expect(parse("<div><!-- comment -->text</div>").innerText).toEqual("text");
+
+    // the whitespace of a preformatted block is kept
+    expect(parse("<pre>  a  \n  b  </pre>").innerText).toEqual("  a  \n  b  ");
+
+    // a script or style element has no rendered text
+    expect(parse("<script>var x = 1;</script>").innerText).toEqual("");
+    expect(parse("<style>a { color: red }</style>").innerText).toEqual("");
+
+    // an empty element has no text
+    expect(parse("<div></div>").innerText).toEqual("");
+
+    // a line break before a block does not add another line
+    expect(parse("<div><br><p>a</p></div>").innerText).toEqual("\na");
+
+    // text that follows an inline element is kept together
+    expect(parse("<div><b>x</b>text</div>").innerText).toEqual("xtext");
+
+    // a text node with leading whitespace does not start the line with a space
+    const doc = DomParser().parseFromString("<div></div>");
+    const div = doc.root.children[0];
+    div.appendChild(doc.root.createTextNode("  spaced"));
+    expect(div.innerText).toEqual("spaced");
+  });
+
+  test(`Test preformatted nodes`, () => {
+    const parse = (html: string) => DomParser().parseFromString(html).root.children[0];
+
+    // a preformatted element and its descendants are flagged
+    const pre = parse("<pre><code>  a  </code></pre>");
+    expect(pre.preformatted).toEqual(true);
+    expect(pre.children[0].preformatted).toEqual(true);
+    expect((pre.children[0].childNodes[0] as TextNode).preformatted).toEqual(true);
+
+    // a regular element is not flagged
+    const div = parse("<div><span>text</span></div>");
+    expect(div.preformatted).toEqual(false);
+    expect(div.children[0].preformatted).toEqual(false);
+
+    // a textarea is preformatted as well
+    expect(parse("<textarea>  a  </textarea>").preformatted).toEqual(true);
+
+    // the whitespace of the descendants of a preformatted element is kept
+    expect(parse("<pre><code>  a  \n  b  </code></pre>").children[0].innerText).toEqual(
+      "  a  \n  b  ",
+    );
+  });
+
+  test(`Test whitespace preservation`, () => {
+    // by default the whitespace only text nodes are dropped
+    const compact = DomParser().parseFromString("<div>\n  <span>a</span>\n</div>");
+    expect(compact.root.children[0].childNodes.length).toEqual(1);
+
+    // with the option enabled the original whitespace is kept
+    const preserved = DomParser({ preserveWhitespace: true }).parseFromString(
+      "<div>\n  <span>a</span>\n</div>",
+    );
+    const div = preserved.root.children[0];
+    expect(div.childNodes.length).toEqual(3);
+    expect((div.childNodes[0] as TextNode).nodeValue).toEqual("\n  ");
+    expect((div.childNodes[2] as TextNode).nodeValue).toEqual("\n");
+    expect(div.innerHTML).toEqual("\n  <span>a</span>\n");
+
+    // the content of a script element keeps its whitespace as well
+    const script = DomParser({ preserveWhitespace: true }).parseFromString(
+      "<script>  var x = 1;  </script>",
+    );
+    expect((script.root.children[0].childNodes[0] as TextNode).nodeValue).toEqual("  var x = 1;  ");
+  });
+
+  test(`Test raw text elements`, () => {
+    // the content of a script or a style is raw text, only the matching
+    // closing tag ends it, the quotes and the backticks have no meaning
+    const unbalanced = DomParser({ lenient: true }).parseFromString(
+      `<div>before</div><script>// don't panic\nvar a = 1;</script><div>after</div>`,
+    );
+    expect(unbalanced.root.all).toHaveLength(3);
+    expect(unbalanced.root.children[2].textContent).toEqual("after");
+    expect((unbalanced.root.children[1].childNodes[0] as TextNode).nodeValue).toEqual(
+      "// don't panic\nvar a = 1;",
+    );
+
+    // a style tag does not end a script
+    const mixed = DomParser().parseFromString(`<script>a</style>b</script>c`);
+    expect(mixed.root.all).toHaveLength(1);
+    expect((mixed.root.children[0].childNodes[0] as TextNode).nodeValue).toEqual("a</style>b");
+    expect(mixed.root.childNodes[1].nodeValue).toEqual("c");
+
+    // the character that follows the closing tag is not dropped
+    const tail = DomParser().parseFromString(`<script>a</script>b`);
+    expect(tail.root.all).toHaveLength(1);
+    expect(tail.root.childNodes[1].nodeValue).toEqual("b");
+
+    // the name of the tag is case insensitive
+    const upper = DomParser().parseFromString(`<SCRIPT>a</SCRIPT>b`);
+    expect(upper.root.all).toHaveLength(1);
+    expect(upper.root.children[0].tagName).toEqual("SCRIPT");
+    expect(upper.root.childNodes[1].nodeValue).toEqual("b");
+
+    // a longer name that starts with the same letters is not a raw text tag
+    const longer = DomParser().parseFromString(`<scripture>a</scripture>b`);
+    expect(longer.root.all).toHaveLength(1);
+    expect(longer.root.children[0].tagName).toEqual("scripture");
+    expect(longer.root.childNodes[1].nodeValue).toEqual("b");
+
+    // the closing tag of a raw text element is matched case insensitively
+    const mixedCase = DomParser().parseFromString(`<script>a</ScRiPt>b`);
+    expect(mixedCase.root.all).toHaveLength(1);
+    expect(mixedCase.root.childNodes[1].nodeValue).toEqual("b");
   });
 
   test(`Test edge cases`, () => {
@@ -532,7 +947,7 @@ describe(`Test DOMParser`, () => {
       DomParser().parseFromString("<html></span>");
     } catch (er) {
       expect(er).toBeDefined();
-      expect(er.message).toEqual(
+      expect((er as Error).message).toEqual(
         "DomParserError: Mismatched closing tag: </span>. Expected closing tag for <html>.",
       );
     }
@@ -540,7 +955,7 @@ describe(`Test DOMParser`, () => {
       DomParser().parseFromString("</html>");
     } catch (er) {
       expect(er).toBeDefined();
-      expect(er.message).toEqual(
+      expect((er as Error).message).toEqual(
         "DomParserError: Mismatched closing tag: </html>. No open tag found.",
       );
     }
@@ -548,7 +963,7 @@ describe(`Test DOMParser`, () => {
       DomParser().parseFromString("<html><p><span><clipPath></p></html>");
     } catch (er) {
       expect(er).toBeDefined();
-      expect(er.message).toEqual(
+      expect((er as Error).message).toEqual(
         "DomParserError: Mismatched closing tag: </p>. Expected closing tag for <clippath>.",
       );
     }
@@ -557,27 +972,27 @@ describe(`Test DOMParser`, () => {
       DomParser().parseFromString({});
     } catch (er) {
       expect(er).toBeDefined();
-      expect(er.message).toEqual("DomParserError: 1st parameter is not a string.");
+      expect((er as Error).message).toEqual("DomParserError: 1st parameter is not a string.");
     }
     try {
       // @ts-expect-error
       DomParser("test").parseFromString("<html>Test</html");
     } catch (er) {
       expect(er).toBeDefined();
-      expect(er.message).toEqual("DomParserError: 1st parameter is not an object.");
+      expect((er as Error).message).toEqual("DomParserError: 1st parameter is not an object.");
     }
     try {
       // @ts-expect-error
       DomParser().parseFromString("<html>Test</html>").root.append("Some text node");
     } catch (er) {
       expect(er).toBeDefined();
-      expect(er.message).toEqual("DomParserError: Invalid node.");
+      expect((er as Error).message).toEqual("DomParserError: Invalid node.");
     }
     try {
       DomParser().parseFromString("<html>Test</html");
     } catch (er) {
       expect(er).toBeDefined();
-      expect(er.message).toEqual("DomParserError: Unclosed tag: <html>.");
+      expect((er as Error).message).toEqual("DomParserError: Unclosed tag: <html>.");
     }
     // case-insensitive tag matching
     expect(
@@ -606,49 +1021,57 @@ describe(`Test DOMParser`, () => {
       DomParser().parseFromString('<pre>&lt;script type"js"&gt;let a = 0;&lt;/script&gt;</pre>')
         .root.all,
     ).toHaveLength(1);
-    expect(
-      DomParser().parseFromString(`
+    // the content of a script or a style is raw text, only the matching
+    // closing tag ends it, the same way the browsers handle it
+    const rawText = [
+      `
         <script>
           var test = "<script>let a = 0;</script>";
         </script>
-      `).root.all,
-    ).toHaveLength(1);
-    expect(
-      DomParser().parseFromString("<script>var test = `<script>let a = 0;</script>`;</script>").root
-        .all,
-    ).toHaveLength(1);
-    expect(
-      DomParser().parseFromString("<script>var test = '<script>let a = 0;</script>';</script>").root
-        .all,
-    ).toHaveLength(1);
-    expect(
-      DomParser().parseFromString(
-        '<style> head { display: none } body { margin: 0 } header { content: "</style>" }</style>',
-      ).root.all,
-    ).toHaveLength(1);
-    expect(
-      DomParser().parseFromString(`
+      `,
+      "<script>var test = `<script>let a = 0;</script>`;</script>",
+      "<script>var test = '<script>let a = 0;</script>';</script>",
+      '<style> head { display: none } body { margin: 0 } header { content: "</style>" }</style>',
+      `
       <style>
         head { display: none }
         body { margin: 0 }
         header { content: '</style>' }
-      </style>`).root.all,
-    ).toHaveLength(1);
+      </style>`,
+    ];
+    for (const html of rawText) {
+      // the closing tag inside the raw text ends the element, the leftover
+      // closing tag has no open tag to close
+      expect(() => DomParser().parseFromString(html)).toThrow(
+        "DomParserError: Mismatched closing tag: </",
+      );
+      const { root, repairs } = DomParser({ lenient: true }).parseFromString(html);
+      expect(root.all).toHaveLength(1);
+      expect(repairs).toHaveLength(1);
+      expect(repairs[0].type).toEqual("discard-closer");
+    }
     expect(DomParser().parseFromString(`<style id=someid" />`).root.all).toHaveLength(1);
-    expect(DomParser().parseFromString(`<meta name="description>`).root.all).toHaveLength(1);
-    // isRoot / isNode / isTag / isPrimitive type guards
+    // an unterminated quoted value drops the tag, the same way a browser does
+    expect(DomParser().parseFromString(`<meta name="description>`).root.all).toHaveLength(0); // isRoot / isNode / isTag / isPrimitive type guards
     const { root } = DomParser().parseFromString("<html></html>");
     expect(isRoot(root)).toBeTruthy();
     expect(isRoot({ nodeName: "#document", children: [] })).toBeTruthy();
-    expect(isRoot(null)).toBeFalsy();
+    expect(isRoot(null as never)).toBeFalsy();
     expect(isNode(root)).toBeTruthy();
-    expect(isNode(null)).toBeFalsy();
+    expect(isNode(null as never)).toBeFalsy();
     expect(isTag(root.documentElement!)).toBeTruthy();
     expect(isPrimitive("hello")).toBeTruthy();
     expect(isPrimitive(42)).toBeTruthy();
     expect(isPrimitive(null)).toBeFalsy();
     expect(fromCharCode(60)).toEqual("<");
+    expect(charCodeAt("<", 0)).toEqual(60);
+    expect(endsWith("script", "t")).toBeTruthy();
     expect(tokenize("<script>var x = 1;")).toEqual([
+      { tokenType: "tag", value: "script", isSC: false },
+      { tokenType: "text", value: "var x = 1;", isSC: false },
+    ]);
+    // the content of a raw text element is skipped when it is over the limit
+    expect(tokenize("<script>var x = 1;", { maxScriptSize: 2 })).toEqual([
       { tokenType: "tag", value: "script", isSC: false },
     ]);
     expect(tokenize("<>")).toEqual([]);
@@ -669,6 +1092,71 @@ describe(`Test DOMParser`, () => {
       { tokenType: "tag", value: "script", isSC: false },
       { tokenType: "text", value: `let a = 'say "hi"';`, isSC: false },
       { tokenType: "tag", value: "/script", isSC: false },
+    ]);
+    expect(tokenize("<script>if (a<b) {}</script>")).toEqual([
+      { tokenType: "tag", value: "script", isSC: false },
+      { tokenType: "text", value: "if (a<b) {}", isSC: false },
+      { tokenType: "tag", value: "/script", isSC: false },
+    ]);
+    expect(tokenize("<script>x</style>y</script>")).toEqual([
+      { tokenType: "tag", value: "script", isSC: false },
+      { tokenType: "text", value: "x</style>y", isSC: false },
+      { tokenType: "tag", value: "/script", isSC: false },
+    ]);
+    expect(tokenize("<script>// don't panic</script>")).toEqual([
+      { tokenType: "tag", value: "script", isSC: false },
+      { tokenType: "text", value: "// don't panic", isSC: false },
+      { tokenType: "tag", value: "/script", isSC: false },
+    ]);
+    expect(tokenize("<script>a</script>b")).toEqual([
+      { tokenType: "tag", value: "script", isSC: false },
+      { tokenType: "text", value: "a", isSC: false },
+      { tokenType: "tag", value: "/script", isSC: false },
+      { tokenType: "text", value: "b", isSC: false },
+    ]);
+    // the closing tag of a raw text element is not terminated, the content of
+    // the element is the rest of the source
+    expect(tokenize("<script>a</script")).toEqual([
+      { tokenType: "tag", value: "script", isSC: false },
+      { tokenType: "text", value: "a</script", isSC: false },
+    ]);
+    // the closing tag of a raw text element is not closed, the content of the
+    // element ends at the name of the closing tag
+    expect(tokenize("<script>a</script ")).toEqual([
+      { tokenType: "tag", value: "script", isSC: false },
+      { tokenType: "text", value: "a", isSC: false },
+      { tokenType: "tag", value: "/script", isSC: false },
+    ]);
+    // a closing tag with a longer name does not close the element
+    expect(tokenize("<script>a</scriptx>b</script>c")).toEqual([
+      { tokenType: "tag", value: "script", isSC: false },
+      { tokenType: "text", value: "a</scriptx>b", isSC: false },
+      { tokenType: "tag", value: "/script", isSC: false },
+      { tokenType: "text", value: "c", isSC: false },
+    ]);
+    // the attributes of the closing tag are ignored, a ">" inside a quoted
+    // value does not end the tag
+    expect(tokenize('<script>a</script foo="x>y">b')).toEqual([
+      { tokenType: "tag", value: "script", isSC: false },
+      { tokenType: "text", value: "a", isSC: false },
+      { tokenType: "tag", value: "/script", isSC: false },
+      { tokenType: "text", value: "b", isSC: false },
+    ]);
+    // a quote inside an unquoted value is a part of that value
+    expect(tokenize("<script>a</script foo=it's>b")).toEqual([
+      { tokenType: "tag", value: "script", isSC: false },
+      { tokenType: "text", value: "a", isSC: false },
+      { tokenType: "tag", value: "/script", isSC: false },
+      { tokenType: "text", value: "b", isSC: false },
+    ]);
+    expect(tokenize("<!>")).toEqual([{ tokenType: "tag", value: "!", isSC: false }]);
+    expect(tokenize("<!x>")).toEqual([{ tokenType: "tag", value: "!x", isSC: false }]);
+    expect(tokenize("<!notdoctype>")).toEqual([
+      { tokenType: "tag", value: "!notdoctype", isSC: false },
+    ]);
+    expect(tokenize('<div "x">')).toEqual([{ tokenType: "tag", value: 'div "x"', isSC: false }]);
+    expect(tokenize("<!DOCTYPE html>")).toEqual([
+      { tokenType: "doctype", value: "!DOCTYPE html", isSC: false },
     ]);
   });
 });

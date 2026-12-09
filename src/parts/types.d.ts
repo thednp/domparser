@@ -23,8 +23,10 @@ export type TextNode = TextLike & {
   set textContent(newValue: string);
   readonly ownerDocument: RootNode;
   readonly parentNode: RootNode | DOMNode;
-  before: (...nodes: ChildNodeList) => void;
-  after: (...nodes: ChildNodeList) => void;
+  /** `true` when the node is inside a preformatted element. */
+  readonly preformatted: boolean;
+  before: (...nodes: MaybeChildNodeList) => void;
+  after: (...nodes: MaybeChildNodeList) => void;
 };
 
 export type TextLike = {
@@ -45,8 +47,10 @@ export type CommentNode = CommentLike & {
   readonly textContent: string;
   readonly ownerDocument: RootNode;
   readonly parentNode: RootNode | DOMNode;
-  before: (...nodes: ChildNodeList) => void;
-  after: (...nodes: ChildNodeList) => void;
+  /** `true` when the node is inside a preformatted element. */
+  readonly preformatted: boolean;
+  before: (...nodes: MaybeChildNodeList) => void;
+  after: (...nodes: MaybeChildNodeList) => void;
 };
 export type CommentLike = {
   nodeName: string;
@@ -61,6 +65,7 @@ export type TextOrComment = TextNode | CommentNode;
 export type ChildNode = DOMNode | TextNode | CommentNode;
 export type ChildLike = NodeLike | TextLike | CommentLike;
 export type ChildNodeList = ChildNode[];
+export type MaybeChildNodeList = MaybeChildNode[];
 export type ChildElementList = DOMNode[];
 
 /**
@@ -75,8 +80,8 @@ export type NodeAPI = {
   set textContent(newValue: string);
   childNodes: ChildNode[];
   nodeValue?: string;
-  before: (...nodes: ChildNodeList) => void;
-  after: (...nodes: ChildNodeList) => void;
+  before: (...nodes: MaybeChildNodeList) => void;
+  after: (...nodes: MaybeChildNodeList) => void;
 };
 
 /**
@@ -87,6 +92,9 @@ export type ElementAPI = {
   readonly attributes: Map<string, string>;
   readonly textContent: string;
   readonly innerHTML: string;
+  readonly innerText: string;
+  /** `true` when the node is a preformatted element or a descendant of one. */
+  readonly preformatted: boolean;
   readonly id: string;
   readonly className: string;
   readonly outerHTML: string;
@@ -173,11 +181,31 @@ export interface TokenizerOptions {
   maxScriptSize?: number;
   /** Chunk size in bytes. Default 65536 (64KB) */
   chunkSize?: number;
+  /**
+   * Keep the original whitespace of the text nodes and the whitespace only
+   * text nodes that are dropped by default.
+   * Default: `false`, which keeps the token output compact.
+   */
+  preserveWhitespace?: boolean;
 }
 
 export type TextToken = {
   tokenType: "text" | "comment";
   value: string;
+};
+
+/**
+ * A single tag imbalance repaired while parsing in `lenient` mode.
+ * Collected only when `DomParser({ lenient: true })` is used.
+ */
+export type DomParserRepair = {
+  /** `implicit-close`: an open tag was auto-closed because a closing tag matched an ancestor. */
+  /** `discard-closer`: a closing tag had no matching open tag and was ignored. */
+  /** `unclosed-eof`: an open tag was never closed before the end of input. */
+  /** `invalid-tag`: a tag without a name was ignored. */
+  type: "implicit-close" | "discard-closer" | "unclosed-eof" | "invalid-tag";
+  /** The affected tag name, always lowercase. */
+  tag: string;
 };
 
 /**
@@ -187,6 +215,25 @@ export type DomParserOptions = {
   onNodeCallback: (node: DOMNode, parent: RootNode | DOMNode, root: RootNode) => ChildNode;
   filterTags: string[];
   filterAttrs: string[];
+  /**
+   * Repair tag imbalances instead of throwing, the way browser parsers do:
+   * a closing tag that matches an ancestor implicitly closes everything below it,
+   * a closing tag with no matching open tag is discarded, and tags left open at the
+   * end of input are closed implicitly. Programmer errors (wrong argument type) still throw.
+   * Default: `false`, which preserves the strict throwing behavior.
+   */
+  lenient: boolean;
+  /**
+   * Receives every repair applied in `lenient` mode.
+   * When provided, the parser does not write repair warnings to the console.
+   */
+  onRepair: (repair: DomParserRepair) => void;
+  /**
+   * Keep the original whitespace of the text nodes and the whitespace only
+   * text nodes that are dropped by default.
+   * Default: `false`, which keeps the tree compact.
+   */
+  preserveWhitespace: boolean;
 };
 
 /**
@@ -207,6 +254,8 @@ export type DomParserResult = {
   root: RootNode;
   components: string[];
   tags: string[];
+  /** Tag imbalances repaired while parsing, only populated in `lenient` mode. */
+  repairs?: DomParserRepair[];
 };
 
 /**

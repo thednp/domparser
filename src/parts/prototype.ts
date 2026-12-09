@@ -3,6 +3,7 @@ import { trim } from "./util.ts";
 import { matchesSelector } from "./selectors.ts";
 import {
   defineProperties,
+  defineProperty,
   DOM_ERROR,
   isNode,
   isObj,
@@ -26,6 +27,94 @@ import type {
 } from "./types.d.ts";
 
 /**
+ * Block level elements, they start on their own line when serialized
+ * and they break the text flow when the text is rendered.
+ */
+const BLOCK_TAGS = new Set([
+  "ADDRESS",
+  "ARTICLE",
+  "ASIDE",
+  "BLOCKQUOTE",
+  "BODY",
+  "CAPTION",
+  "CENTER",
+  "COLGROUP",
+  "DETAILS",
+  "DIALOG",
+  "DD",
+  "DIR",
+  "DIV",
+  "DL",
+  "DT",
+  "FIELDSET",
+  "FIGCAPTION",
+  "FIGURE",
+  "FOOTER",
+  "FORM",
+  "FRAMESET",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "HEAD",
+  "HEADER",
+  "HGROUP",
+  "HR",
+  "HTML",
+  "LEGEND",
+  "LI",
+  "LISTING",
+  "MAIN",
+  "MENU",
+  "NAV",
+  "NOFRAMES",
+  "OL",
+  "P",
+  "PLAINTEXT",
+  "PRE",
+  "SEARCH",
+  "SECTION",
+  "SUMMARY",
+  "SCRIPT",
+  "STYLE",
+  "TABLE",
+  "TBODY",
+  "TD",
+  "TEMPLATE",
+  "TFOOT",
+  "TH",
+  "THEAD",
+  "TR",
+  "UL",
+]);
+
+/**
+ * Checks whether a node is a block level element.
+ * @param node The node to check.
+ * @returns `true` when the node is a block level element.
+ */
+const isBlockTag = (node: ChildNode): boolean => isTag(node) && BLOCK_TAGS.has(node.nodeName);
+
+/**
+ * Checks whether a node was parsed inside a preformatted element,
+ * the whitespace of such a node is meaningful.
+ * @param node The node to check.
+ * @returns `true` when the node is a preformatted element or a descendant of one.
+ */
+const isPreformatted = (node: ChildNode): boolean => {
+  let current: ChildNode | undefined = node;
+  while (current) {
+    if (isTag(current) && (current.nodeName === "PRE" || current.nodeName === "TEXTAREA")) {
+      return true;
+    }
+    current = current.parentNode as ChildNode | undefined;
+  }
+  return false;
+};
+
+/**
  * Recursively collects all DOMNode descendants into the output array.
  * @param node The node to collect from
  * @param output Accumulator array
@@ -36,6 +125,416 @@ const collectSubtree = (node: DOMNode, output: DOMNode[]) => {
     output.push(children[i]);
     collectSubtree(children[i], output);
   }
+};
+
+// Hidden per-node state, kept out of `Object.keys`/JSON by using symbols.
+const PARENT = Symbol("parent");
+const OWNER = Symbol("owner");
+const REGISTRY = Symbol("registry");
+const IS_ROOT = Symbol("root");
+const TAG_NAME = Symbol("tagName");
+const ATTRS = Symbol("attributes");
+
+const parentNodeDescriptor: PropertyDescriptor = {
+  enumerable: false,
+  configurable: true,
+  get(this: ChildNode) {
+    return (this as unknown as Record<symbol, unknown>)[PARENT];
+  },
+};
+
+const ownerDocumentDescriptor: PropertyDescriptor = {
+  enumerable: false,
+  configurable: true,
+  get(this: ChildNode) {
+    return (this as unknown as Record<symbol, unknown>)[OWNER];
+  },
+};
+
+const textContentDescriptor: PropertyDescriptor = {
+  enumerable: false,
+  configurable: true,
+  get(this: ChildNode) {
+    return textContent(this);
+  },
+  set(this: ChildNode, newContent: string) {
+    if (isTag(this)) {
+      this.replaceChildren();
+      this.appendChild(createBasicNode("#text", newContent));
+    } else {
+      this.nodeValue = newContent;
+    }
+  },
+};
+
+const idDescriptor: PropertyDescriptor = {
+  enumerable: true,
+  configurable: true,
+  get(this: DOMNode) {
+    return this.attributes.get("id") ?? "";
+  },
+};
+
+const classNameDescriptor: PropertyDescriptor = {
+  enumerable: true,
+  configurable: true,
+  get(this: DOMNode) {
+    return this.attributes.get("class") ?? "";
+  },
+};
+
+const tagNameDescriptor: PropertyDescriptor = {
+  enumerable: true,
+  configurable: true,
+  get(this: DOMNode) {
+    return (this as unknown as Record<symbol, unknown>)[TAG_NAME] as string;
+  },
+};
+
+const attributesDescriptor: PropertyDescriptor = {
+  enumerable: true,
+  configurable: true,
+  get(this: DOMNode) {
+    return (this as unknown as Record<symbol, unknown>)[ATTRS] as Map<string, string>;
+  },
+};
+
+const innerHTMLDescriptor: PropertyDescriptor = {
+  enumerable: false,
+  configurable: true,
+  get(this: DOMNode) {
+    return innerHTML(this);
+  },
+};
+
+const innerTextDescriptor: PropertyDescriptor = {
+  enumerable: false,
+  configurable: true,
+  get(this: DOMNode) {
+    return innerText(this, isPreformatted(this));
+  },
+};
+
+const preformattedDescriptor: PropertyDescriptor = {
+  enumerable: false,
+  configurable: true,
+  get(this: ChildNode) {
+    return isPreformatted(this);
+  },
+};
+
+const outerHTMLDescriptor: PropertyDescriptor = {
+  enumerable: false,
+  configurable: true,
+  get(this: DOMNode) {
+    return outerHTML(this);
+  },
+};
+
+function hasAttribute(this: DOMNode, attrName: string) {
+  return this.attributes.has(attrName);
+}
+
+function getAttribute(this: DOMNode, attrName: string) {
+  return this.attributes.get(attrName) ?? null;
+}
+
+function setAttribute(this: DOMNode, attrName: string, attrValue: string) {
+  this.attributes.set(attrName, attrValue);
+}
+
+function removeAttribute(this: DOMNode, attrName: string) {
+  this.attributes.delete(attrName);
+}
+
+function hasAttributeNS(this: DOMNode, _namespace: string, attrName: string) {
+  return this.attributes.has(attrName);
+}
+
+function getAttributeNS(this: DOMNode, _namespace: string, attrName: string) {
+  return this.attributes.get(attrName) ?? null;
+}
+
+function setAttributeNS(this: DOMNode, _namespace: string, attrName: string, attrValue: string) {
+  this.attributes.set(attrName, attrValue);
+}
+
+function removeAttributeNS(this: DOMNode, _namespace: string, attrName: string) {
+  this.attributes.delete(attrName);
+}
+
+function closest(this: DOMNode, selector: string) {
+  if (!selector) throw new Error("DomError: selector must be a string");
+  if (this.matches(selector)) return this;
+  let currentParent = this.parentNode as DOMNode;
+  while (currentParent && currentParent.nodeName !== "#document") {
+    if (currentParent.matches(selector)) return currentParent;
+    currentParent = currentParent.parentNode as DOMNode;
+  }
+  return null;
+}
+
+function removeNode(this: ChildNode) {
+  (this.parentNode as DOMNode).removeChild(this);
+}
+
+function beforeNode(this: ChildNode, ...nodes: MaybeChildNode[]) {
+  const parent = this.parentNode as DOMNode;
+  const ownerDocument = registryOf(this as unknown as DOMNode);
+  const validNodes = nodes.map(convertToNode).filter(isNode);
+  const index = parent.childNodes.indexOf(this);
+  if (index > -1) {
+    parent.childNodes.splice(index, 0, ...validNodes);
+    validNodes.forEach((n, i) => {
+      if (isTag(n)) {
+        const childIndex = parent.children.indexOf(this as DOMNode);
+        parent.children.splice(childIndex + i, 0, n);
+        ownerDocument?.register(n);
+      }
+      setupChildNode(n, parent, ownerDocument);
+    });
+  }
+}
+
+function afterNode(this: ChildNode, ...nodes: MaybeChildNode[]) {
+  const parent = this.parentNode as DOMNode;
+  const ownerDocument = registryOf(this as unknown as DOMNode);
+  const validNodes = nodes.map(convertToNode).filter(isNode);
+  const index = parent.childNodes.indexOf(this);
+  if (index > -1) {
+    parent.childNodes.splice(index + 1, 0, ...validNodes);
+    validNodes.forEach((n: ChildNode, i: number) => {
+      if (isTag(n)) {
+        const childIndex = parent.children.indexOf(this as DOMNode);
+        parent.children.splice(childIndex + 1 + i, 0, n);
+        ownerDocument?.register(n);
+      }
+      setupChildNode(n, parent, ownerDocument);
+    });
+  }
+}
+
+const isRootNode = (node: DOMNode | RootNode) =>
+  (node as unknown as Record<symbol, unknown>)[IS_ROOT] === true;
+
+const registryOf = (node: DOMNode | RootNode): RootNode | undefined =>
+  isRootNode(node)
+    ? (node as RootNode)
+    : ((node as unknown as Record<symbol, unknown>)[REGISTRY] as RootNode | undefined);
+
+/**
+ * Returns the flat list of element descendants for a root or element node.
+ * @param node The node to query
+ * @returns Element list
+ */
+const queryAll = (node: DOMNode | RootNode): ChildElementList => {
+  if (isRootNode(node)) return (node as RootNode).all;
+  const output: DOMNode[] = [];
+  collectSubtree(node as DOMNode, output);
+  return output;
+};
+
+function appendChild(this: DOMNode, child: ChildNode) {
+  if (!isNode(child)) {
+    throw new Error(`${DOM_ERROR} Invalid node.`);
+  }
+  const registry = registryOf(this as unknown as DOMNode);
+  const ownerDocument = isRootNode(this as unknown as RootNode) ? undefined : registry;
+  this.childNodes.push(child);
+  if (isTag(child)) {
+    this.children.push(child);
+    registry?.register(child);
+  }
+
+  setupChildNode(child, this, ownerDocument);
+}
+
+function append(this: DOMNode, ...nodes: ChildNodeList) {
+  for (let i = 0; i < nodes.length; i++) {
+    this.appendChild(nodes[i]);
+  }
+}
+
+function cleanup(this: DOMNode) {
+  this.children.length = 0;
+  this.childNodes.length = 0;
+}
+
+function contains(this: DOMNode | RootNode, childNode: DOMNode) {
+  if (!childNode || !isTag(childNode)) {
+    throw new Error("DomError: the childNode parameter must be a valid DOMNode");
+  }
+  if ((this as DOMNode).children.includes(childNode)) return true;
+
+  let currentParent = childNode.parentNode;
+  while (currentParent) {
+    if (currentParent === this) return true;
+    currentParent = currentParent.parentNode;
+  }
+  return false;
+}
+
+function removeChild(this: DOMNode | RootNode, childNode: ChildNode) {
+  if (!childNode || !isNode(childNode)) {
+    throw new Error("DomError: the childNode parameter must be a valid ChildNode");
+  }
+
+  if (isTag(childNode)) {
+    const idx = (this as DOMNode).children.indexOf(childNode);
+    if (idx > -1) (this as DOMNode).children.splice(idx, 1);
+    deregisterSubtree(childNode, registryOf(this));
+  }
+
+  const idx = (this as DOMNode).childNodes.indexOf(childNode);
+  if (idx > -1) (this as DOMNode).childNodes.splice(idx, 1);
+}
+
+function replaceChildren(this: DOMNode | RootNode, ...newChildren: DOMNode[]) {
+  const registry = registryOf(this);
+  for (let i = 0; i < (this as DOMNode).childNodes.length; i++) {
+    deregisterSubtree((this as DOMNode).childNodes[i], registry);
+  }
+  (this as DOMNode).childNodes.length = 0;
+  (this as DOMNode).children.length = 0;
+  (this as DOMNode).append(...newChildren);
+}
+
+function querySelector(this: DOMNode | RootNode, selector: string) {
+  return queryAll(this).find((n) => n.matches(selector)) ?? null;
+}
+
+function querySelectorAll(this: DOMNode | RootNode, selector: string) {
+  return queryAll(this).filter((n) => n.matches(selector));
+}
+
+function getElementsByTagName(this: DOMNode | RootNode, tagName: string) {
+  const all = queryAll(this);
+  if (tagName === "*") return all;
+  const queryUpper = toUpperCase(tagName);
+  return all.filter((n) => n.nodeName === queryUpper);
+}
+
+function getElementsByClassName(this: DOMNode | RootNode, className: string) {
+  const q = " " + className + " ";
+  return queryAll(this).filter((n) => {
+    const classAttr = n.attributes.get("class");
+    return classAttr ? (" " + classAttr + " ").includes(q) : false;
+  });
+}
+
+function matches(this: DOMNode, selector: string) {
+  return matchesSelector(this, selector);
+}
+
+function createElementNS(
+  this: RootNode,
+  _ns: string,
+  tagName: TagNames,
+  first?: NodeLikeAttributes | MaybeChildNode,
+  ...rest: MaybeChildNode[]
+) {
+  return createElement.call(this, tagName, first, ...rest);
+}
+
+function createComment(content: string): CommentNode {
+  return createBasicNode("#comment", content) as CommentNode;
+}
+
+function createTextNode(content: string): TextNode {
+  return createBasicNode("#text", content) as TextNode;
+}
+
+function getElementById(this: RootNode, id: string) {
+  return this.all.find((n) => n.attributes.get("id") === id) ?? null;
+}
+
+function registerChild(this: RootNode, child: DOMNode) {
+  this.all.push(child);
+}
+
+function deregisterChild(this: RootNode, child: DOMNode) {
+  const idx = this.all.indexOf(child);
+  if (idx > -1) this.all.splice(idx, 1);
+}
+
+const treeProto = {
+  appendChild,
+  append,
+  cleanup,
+  contains,
+  removeChild,
+  replaceChildren,
+  querySelector,
+  querySelectorAll,
+  getElementsByTagName,
+  getElementsByClassName,
+};
+
+const elementProto = Object.assign(Object.create(treeProto), {
+  matches,
+  hasAttribute,
+  getAttribute,
+  setAttribute,
+  removeAttribute,
+  hasAttributeNS,
+  getAttributeNS,
+  setAttributeNS,
+  removeAttributeNS,
+  closest,
+  remove: removeNode,
+  before: beforeNode,
+  after: afterNode,
+});
+
+Object.defineProperties(elementProto, {
+  textContent: textContentDescriptor,
+  parentNode: parentNodeDescriptor,
+  parentElement: parentNodeDescriptor,
+  ownerDocument: ownerDocumentDescriptor,
+  innerHTML: innerHTMLDescriptor,
+  innerText: innerTextDescriptor,
+  outerHTML: outerHTMLDescriptor,
+  preformatted: preformattedDescriptor,
+});
+
+const textProto = Object.assign(Object.create(null), {
+  remove: removeNode,
+  before: beforeNode,
+  after: afterNode,
+});
+
+Object.defineProperties(textProto, {
+  textContent: textContentDescriptor,
+  parentNode: parentNodeDescriptor,
+  parentElement: parentNodeDescriptor,
+  ownerDocument: ownerDocumentDescriptor,
+  preformatted: preformattedDescriptor,
+});
+
+const documentElementDescriptor: PropertyDescriptor = {
+  enumerable: true,
+  configurable: true,
+  get(this: RootNode) {
+    return this.children.find((n) => n.nodeName === "HTML");
+  },
+};
+
+const headDescriptor: PropertyDescriptor = {
+  enumerable: true,
+  configurable: true,
+  get(this: RootNode) {
+    const doc = this.children.find((n) => n.nodeName === "HTML");
+    return doc?.children.find((n) => n.nodeName === "HEAD");
+  },
+};
+
+const bodyDescriptor: PropertyDescriptor = {
+  enumerable: true,
+  configurable: true,
+  get(this: RootNode) {
+    const doc = this.children.find((n) => n.nodeName === "HTML");
+    return doc?.children.find((n) => n.nodeName === "BODY");
+  },
 };
 
 /**
@@ -57,6 +556,8 @@ const deregisterSubtree = (child: ChildNode, ownerDocument?: RootNode) => {
 
 /**
  * Generates text string from node's children textContent.
+ * The comment nodes are not part of the text content, the same way the
+ * native DOM API does it.
  * @param node The node whose children to stringify
  * @returns textContent string
  */
@@ -67,15 +568,18 @@ const textContent = (node: ChildNode): string => {
   if (!childNodes.length) return "";
 
   let output = "";
-  let hasTagChild = false;
+  let previousBlock = false;
+  let first = true;
+
   for (let i = 0; i < childNodes.length; i++) {
     const child = childNodes[i];
-    if (isTag(child)) hasTagChild = true;
-  }
-  for (let i = 0; i < childNodes.length; i++) {
-    const child = childNodes[i];
-    if (i > 0 && hasTagChild) output += "\n";
+    if (child.nodeName === "#comment") continue;
+    const block = isBlockTag(child);
+    // only a block level child breaks the text flow, inline children keep the text together
+    if (!first && (previousBlock || block)) output += "\n";
     output += isTag(child) ? textContent(child) : child.nodeValue;
+    previousBlock = block;
+    first = false;
   }
   return output;
 };
@@ -86,29 +590,87 @@ const textContent = (node: ChildNode): string => {
  * @param depth Current indentation depth
  * @returns innerHTML string
  */
+/**
+ * Collapses whitespace runs into a single space.
+ * @param text The text to collapse.
+ * @returns The collapsed text.
+ */
+const collapseWhitespace = (text: string): string => text.replace(/\s+/g, " ");
+
+/**
+ * Removes the trailing horizontal whitespace of the last line.
+ * @param text The text to trim.
+ * @returns The trimmed text.
+ */
+const trimLineEnd = (text: string): string => text.replace(/[^\S\n]+$/, "");
+
+/**
+ * Generates the rendered text of a node, the way a browser renders it:
+ * block level elements break the text flow, inline elements do not,
+ * whitespace runs collapse into a single space and the text of `pre`
+ * elements and their descendants is kept as it is.
+ * @param node The node to stringify
+ * @param preserve Whether the whitespace of the node is meaningful
+ * @returns innerText string
+ */
+const innerText = (node: DOMNode, preserve: boolean): string => {
+  const { childNodes, nodeName } = node;
+  if (nodeName === "SCRIPT" || nodeName === "STYLE") return "";
+  if (nodeName === "BR") return "\n";
+  if (!childNodes.length) return "";
+
+  const keep = preserve || nodeName === "PRE" || nodeName === "TEXTAREA";
+  let output = "";
+  let previousBlock = false;
+  let first = true;
+
+  for (let i = 0; i < childNodes.length; i++) {
+    const child = childNodes[i];
+    if (child.nodeName === "#comment") continue;
+
+    // script and style are not rendered, they neither break the text flow nor add text
+    if (isTag(child) && (child.nodeName === "SCRIPT" || child.nodeName === "STYLE")) continue;
+
+    const block = isBlockTag(child);
+    if (!keep && !first && (previousBlock || block)) {
+      output = trimLineEnd(output);
+      if (output && !output.endsWith("\n")) output += "\n";
+    }
+
+    if (!isTag(child)) {
+      const text = keep ? child.nodeValue : collapseWhitespace(child.nodeValue);
+      output += !keep && (!output || output.endsWith("\n")) ? text.replace(/^\s+/, "") : text;
+    } else {
+      output += innerText(child, keep);
+    }
+
+    previousBlock = block;
+    first = false;
+  }
+
+  return keep ? output : trimLineEnd(output);
+};
+
 const innerHTML = (node: DOMNode, depth = 0): string => {
   const { childNodes } = node;
-  let visibleCount = 0;
-  let firstVisibleIsTag = false;
-  for (let i = 0; i < childNodes.length; i++) {
-    const child = childNodes[i];
-    if (child.nodeName !== "#comment") {
-      if (visibleCount === 0) firstVisibleIsTag = isTag(child);
-      visibleCount++;
-    }
-  }
-  if (!visibleCount) return "";
-
-  const childIsText = visibleCount === 1 && !firstVisibleIsTag;
-  const space = depth && !childIsText ? "  ".repeat(depth) : "";
   const parts: string[] = [];
+  let previousBlock = false;
+  let first = true;
+
   for (let i = 0; i < childNodes.length; i++) {
     const child = childNodes[i];
-    if (child.nodeName !== "#comment") {
-      parts.push(isTag(child) ? outerHTML(child, depth) : space + child.nodeValue);
-    }
+    if (child.nodeName === "#comment") continue;
+
+    const block = isBlockTag(child);
+    // a line break is only added around block level children,
+    // inline children are serialized without any whitespace between them
+    if (!first && (previousBlock || block)) parts.push("\n");
+    parts.push(isTag(child) ? outerHTML(child, depth, block) : child.nodeValue);
+    previousBlock = block;
+    first = false;
   }
-  return parts.join("\n");
+
+  return parts.join("");
 };
 
 /**
@@ -117,22 +679,20 @@ const innerHTML = (node: DOMNode, depth = 0): string => {
  * @param depth Current indentation depth
  * @returns outerHTML string
  */
-const outerHTML = (node: DOMNode, depth = 0): string => {
+const outerHTML = (node: DOMNode, depth = 0, indented = true): string => {
   const { attributes, tagName, childNodes } = node;
+  const space = indented && depth ? "  ".repeat(depth) : "";
+  const isSelfClosing = selfClosingTags.has(tagName);
+
   let visibleCount = 0;
-  let firstVisibleIsTag = false;
+  let hasBlockChild = false;
   for (let i = 0; i < childNodes.length; i++) {
     const child = childNodes[i];
     if (child.nodeName !== "#comment") {
-      if (visibleCount === 0) firstVisibleIsTag = isTag(child);
       visibleCount++;
+      if (isBlockTag(child)) hasBlockChild = true;
     }
   }
-
-  const space = depth ? "  ".repeat(depth) : "";
-  const hasChildren = visibleCount > 0;
-  const childIsText = visibleCount === 1 && !firstVisibleIsTag;
-  const isSelfClosing = selfClosingTags.has(tagName);
 
   let attrStr = "";
   for (const [key, val] of attributes) {
@@ -140,9 +700,11 @@ const outerHTML = (node: DOMNode, depth = 0): string => {
   }
 
   let output = `${space}<${tagName}${attrStr}${isSelfClosing ? " /" : ""}>`;
-  output += !childIsText && hasChildren ? "\n" : "";
-  output += hasChildren ? innerHTML(node, depth + 1) : "";
-  output += !childIsText && hasChildren ? `\n${space}` : "";
+  if (visibleCount) {
+    output += hasBlockChild ? "\n" : "";
+    output += innerHTML(node, depth + 1);
+    output += hasBlockChild ? `\n${space}` : "";
+  }
   output += !isSelfClosing ? `</${tagName}>` : "";
 
   return output;
@@ -158,79 +720,17 @@ export function createBasicNode<T extends "#text" | "#comment">(
   nodeName: T,
   text: string,
 ): TextNode | CommentNode {
-  return {
-    nodeName,
-    // nodeValue: nodeName !== "#text" ? `<${text}>` : text,
-    nodeValue: text,
-  } as TextNode | CommentNode;
+  const node = Object.create(textProto) as TextNode | CommentNode;
+  node.nodeName = nodeName;
+  node.nodeValue = text;
+  return node;
 }
 
 function setupChildNode(child: ChildNode, parent: DOMNode | RootNode, ownerDocument?: RootNode) {
-  defineProperties(child, {
-    textContent: {
-      enumerable: false,
-      configurable: true,
-      get: () => textContent(child),
-      set: (newContent: string) => {
-        if (isTag(child)) {
-          child.replaceChildren();
-          child.appendChild(createBasicNode("#text", newContent));
-        } else {
-          child.nodeValue = newContent;
-        }
-      },
-    },
-    parentNode: {
-      enumerable: false,
-      configurable: true,
-      get: () => parent,
-    },
-    parentElement: {
-      enumerable: false,
-      configurable: true,
-      get: () => parent,
-    },
-    ownerDocument: {
-      enumerable: false,
-      configurable: true,
-      get: () => ownerDocument,
-    },
-  });
-
-  child.remove = () => parent.removeChild(child);
-
-  // Define recursive before and after methods
-  child.before = (...nodes: ChildNodeList) => {
-    const validNodes = nodes.map(convertToNode).filter(isNode);
-    const index = parent.childNodes.indexOf(child);
-    if (index > -1) {
-      parent.childNodes.splice(index, 0, ...validNodes);
-      validNodes.forEach((n, i) => {
-        if (isTag(n)) {
-          const childIndex = (parent as DOMNode).children.indexOf(child as DOMNode);
-          (parent as DOMNode).children.splice(childIndex + i, 0, n);
-          ownerDocument?.register(n);
-        }
-        setupChildNode(n, parent, ownerDocument); // Setup new nodes
-      });
-    }
-  };
-
-  child.after = (...nodes: ChildNodeList) => {
-    const validNodes = nodes.map(convertToNode).filter(isNode);
-    const index = parent.childNodes.indexOf(child);
-    if (index > -1) {
-      parent.childNodes.splice(index + 1, 0, ...validNodes);
-      validNodes.forEach((n: ChildNode, i: number) => {
-        if (isTag(n)) {
-          const childIndex = (parent as DOMNode).children.indexOf(child as DOMNode);
-          (parent as DOMNode).children.splice(childIndex + 1 + i, 0, n);
-          ownerDocument?.register(n);
-        }
-        setupChildNode(n, parent, ownerDocument); // Setup new nodes
-      });
-    }
-  };
+  const state = child as unknown as Record<symbol, unknown>;
+  state[PARENT] = parent;
+  state[OWNER] = ownerDocument;
+  if (state[REGISTRY] === undefined && ownerDocument) state[REGISTRY] = ownerDocument;
 }
 
 /**
@@ -248,231 +748,42 @@ export function createNode(
   nodeName: string,
   ...childNodes: ChildNodeList
 ): Omit<DOMNode, "tagName" | "attributes"> | RootNode {
-  const ALL: ChildElementList = [];
-  const CHILDREN: ChildElementList = [];
-  const CHILDNODES: ChildNodeList = [];
   const nodeIsRoot = nodeName === "#document";
   const ownerDocument = this && this.nodeName === "#document" ? this : undefined;
+  const node = Object.create(nodeIsRoot ? treeProto : elementProto) as
+    | Omit<DOMNode, "tagName" | "attributes">
+    | RootNode;
 
-  const node = {
-    nodeName,
-    appendChild(child: ChildNode) {
-      if (!isNode(child)) {
-        throw new Error(`${DOM_ERROR} Invalid node.`);
-      }
-      CHILDNODES.push(child);
-      if (isTag(child)) {
-        ALL.push(child);
-        CHILDREN.push(child);
-        ownerDocument?.register(child);
-      }
+  node.nodeName = nodeName;
+  (node as unknown as Record<string, unknown>).childNodes = [];
+  (node as unknown as Record<string, unknown>).children = [];
+  (node as unknown as Record<symbol, unknown>)[IS_ROOT] = nodeIsRoot;
+  (node as unknown as Record<symbol, unknown>)[OWNER] = ownerDocument;
+  (node as unknown as Record<symbol, unknown>)[REGISTRY] = nodeIsRoot ? node : ownerDocument;
 
-      setupChildNode(child, node as unknown as DOMNode, ownerDocument);
-    },
-    append(...nodes: ChildNodeList) {
-      for (const child of nodes) {
-        node.appendChild(child);
-      }
-    },
-    cleanup: () => {
-      CHILDREN.length = 0;
-      CHILDNODES.length = 0;
-    },
-
-    // Root document methods
-    ...(nodeName === "#document" && {
-      createElement(
-        tagName: keyof HTMLElementTagNameMap | keyof SVGElementTagNameMap,
-        first?: NodeLikeAttributes | MaybeChildNode,
-        ...rest: MaybeChildNode[]
-      ) {
-        return createElement.call(node as RootNode, tagName, first, ...rest);
-      },
-      createElementNS(
-        _ns: string,
-        tagName: keyof SVGElementTagNameMap & keyof HTMLElementTagNameMap,
-        first?: NodeLikeAttributes | MaybeChildNode,
-        ...rest: MaybeChildNode[]
-      ) {
-        return createElement.call(node as RootNode, tagName, first, ...rest);
-      },
-      createComment(content: string) {
-        return createBasicNode("#comment", content);
-      },
-      createTextNode(content: string) {
-        return createBasicNode("#text", content);
-      },
-      getElementById(id: string) {
-        return ALL.find((n) => n.attributes.get("id") === id) ?? null;
-      },
-    }),
-
-    // Element methods
-    ...(!nodeIsRoot && {
-      matches(selector: string) {
-        return matchesSelector(node as unknown as DOMNode, selector);
-      },
-    }),
-    // Shared methods
-    contains: (childNode: DOMNode) => {
-      if (!childNode || !isTag(childNode)) {
-        throw new Error("DomError: the childNode parameter must be a valid DOMNode");
-      }
-      if ((node as DOMNode | RootNode).children.includes(childNode)) {
-        return true;
-      }
-
-      let currentParent = childNode.parentNode;
-      while (currentParent) {
-        if (currentParent === node) {
-          return true;
-        }
-        currentParent = currentParent.parentNode;
-      }
-      return false;
-    },
-    removeChild(childNode: ChildNode) {
-      if (!childNode || !isNode(childNode)) {
-        throw new Error("DomError: the childNode parameter must be a valid ChildNode");
-      }
-
-      if (isTag(childNode)) {
-        const idx = CHILDREN.indexOf(childNode);
-        if (idx > -1) CHILDREN.splice(idx, 1);
-        deregisterSubtree(childNode, nodeIsRoot ? (node as unknown as RootNode) : ownerDocument);
-      }
-
-      const idx = CHILDNODES.indexOf(childNode);
-      if (idx > -1) CHILDNODES.splice(idx, 1);
-    },
-    replaceChildren: (...newChildren: DOMNode[]) => {
-      const registry = nodeIsRoot ? (node as unknown as RootNode) : ownerDocument;
-      for (let i = 0; i < CHILDNODES.length; i++) {
-        deregisterSubtree(CHILDNODES[i], registry);
-      }
-      CHILDNODES.length = 0;
-      CHILDREN.length = 0;
-      node.append(...newChildren);
-    },
-    querySelector(selector: string) {
-      const all = nodeIsRoot
-        ? ALL
-        : (() => {
-            const a: DOMNode[] = [];
-            collectSubtree(node as unknown as DOMNode, a);
-            return a;
-          })();
-      return all.find((n) => n.matches(selector)) ?? null;
-    },
-    querySelectorAll(selector: string) {
-      const all = nodeIsRoot
-        ? ALL
-        : (() => {
-            const a: DOMNode[] = [];
-            collectSubtree(node as unknown as DOMNode, a);
-            return a;
-          })();
-      return all.filter((n) => n.matches(selector));
-    },
-    getElementsByTagName(tagName: string) {
-      const all = nodeIsRoot
-        ? ALL
-        : (() => {
-            const a: DOMNode[] = [];
-            collectSubtree(node as unknown as DOMNode, a);
-            return a;
-          })();
-      if (tagName === "*") return all;
-      const queryUpper = toUpperCase(tagName);
-      return all.filter((n) => n.nodeName === queryUpper);
-    },
-    getElementsByClassName(className: string) {
-      const all = nodeIsRoot
-        ? ALL
-        : (() => {
-            const a: DOMNode[] = [];
-            collectSubtree(node as unknown as DOMNode, a);
-            return a;
-          })();
-      const q = " " + className + " ";
-      return all.filter((n) => {
-        const classAttr = n.attributes.get("class");
-        return classAttr ? (" " + classAttr + " ").includes(q) : false;
-      });
-    },
-  };
-
-  // Define enumerable getters
-  defineProperties(node, {
-    childNodes: {
-      enumerable: true,
-      get: () => CHILDNODES,
-    },
-    children: {
-      enumerable: true,
-      get: () => CHILDREN,
-    },
-  });
-
-  // Add root-specific properties
   if (nodeIsRoot) {
-    defineProperties(node, {
-      all: {
-        enumerable: true,
-        get: () => ALL,
-      },
-      documentElement: {
-        enumerable: true,
-        get: () => CHILDREN.find((n) => n.nodeName === "HTML"),
-      },
-      head: {
-        enumerable: true,
-        get: () => {
-          const doc = CHILDREN.find((n) => n.nodeName === "HTML");
-          return doc?.children.find((n) => n.nodeName === "HEAD");
-        },
-      },
-      body: {
-        enumerable: true,
-        get: () => {
-          const doc = CHILDREN.find((n) => n.nodeName === "HTML");
-          return doc?.children.find((n) => n.nodeName === "BODY");
-        },
-      },
-      register: {
-        enumerable: false,
-        value: (child: DOMNode) => {
-          ALL.push(child);
-        },
-      },
-      deregister: {
-        enumerable: false,
-        value: (child: DOMNode) => {
-          const idx = ALL.indexOf(child);
-          if (idx > -1) ALL.splice(idx, 1);
-        },
-      },
-    });
-  } else {
-    // Add HTML generation methods
-    defineProperties(node, {
-      innerHTML: {
-        enumerable: false,
-        get: () => innerHTML(node as unknown as DOMNode),
-      },
-      outerHTML: {
-        enumerable: false,
-        get: () => outerHTML(node as unknown as DOMNode),
-      },
+    const root = node as RootNode;
+    (root as unknown as Record<string, unknown>).all = [];
+    root.createElement = createElement;
+    root.createElementNS = createElementNS as RootNode["createElementNS"];
+    root.createComment = createComment;
+    root.createTextNode = createTextNode;
+    root.getElementById = getElementById;
+    defineProperties(root, {
+      documentElement: documentElementDescriptor,
+      head: headDescriptor,
+      body: bodyDescriptor,
+      register: { enumerable: false, value: registerChild },
+      deregister: { enumerable: false, value: deregisterChild },
     });
   }
 
   // Add any initial children
   if (childNodes?.length) {
-    node.append(...childNodes);
+    (node as RootNode).append(...childNodes);
   }
 
-  return node as unknown as RootNode | Omit<DOMNode, "tagName" | "attributes">;
+  return node;
 }
 
 const convertToNode = (n: string | number | ChildNode) => {
@@ -507,71 +818,35 @@ export function createElement(
   if (first) {
     if (isObj(first) && !isNode(first)) {
       // Convert attributes object to Map
-      attributes = new Map(Object.entries(first));
+      const source = first as NodeLikeAttributes;
+      const keys = Object.keys(source);
+      for (let i = 0; i < keys.length; i++) {
+        attributes.set(keys[i], source[keys[i]]);
+      }
     } else {
       childNodes.push(convertToNode(first as string | number | ChildNode));
     }
   }
 
   // Add remaining children
-  const nodes = args.map(convertToNode).filter(isNode);
-  childNodes.push(...nodes);
+  for (let i = 0; i < args.length; i++) {
+    const child = convertToNode(args[i]);
+    if (isNode(child)) childNodes.push(child);
+  }
 
   const node = createNode.call(this, toUpperCase(tagName), ...childNodes) as DOMNode;
+  (node as unknown as Record<symbol, unknown>)[TAG_NAME] = tagName;
+  (node as unknown as Record<symbol, unknown>)[ATTRS] = attributes;
 
   const charset = attributes.get("charset");
   if (tagName === "meta" && charset) {
     this.charset = toUpperCase(charset);
   }
 
-  defineProperties(node, {
-    tagName: {
-      enumerable: true,
-      get: () => tagName,
-    },
-    attributes: {
-      enumerable: true,
-      get: () => attributes,
-    },
-    id: {
-      enumerable: true,
-      get: () => attributes.get("id") ?? "",
-    },
-    className: {
-      enumerable: true,
-      get: () => attributes.get("class") ?? "",
-    },
-  });
-  // define Element attributes methods
-  node.hasAttribute = (attrName: string) => attributes.has(attrName);
-  node.getAttribute = (attrName: string) => attributes.get(attrName) ?? null;
-  node.setAttribute = (attrName: string, attrValue: string) => {
-    attributes.set(attrName, attrValue);
-  };
-  node.removeAttribute = (attrName: string) => {
-    attributes.delete(attrName);
-  };
-  node.hasAttributeNS = (_namespace: string, attrName: string) => attributes.has(attrName);
-  node.getAttributeNS = (_namespace: string, attrName: string) => attributes.get(attrName) ?? null;
-  node.setAttributeNS = (_namespace: string, attrName, attrValue: string) => {
-    attributes.set(attrName, attrValue);
-  };
-  node.removeAttributeNS = (_namespace: string, attrName: string) => {
-    attributes.delete(attrName);
-  };
-  // define Element parent selector
-  node.closest = (selector: string) => {
-    if (!selector) throw new Error("DomError: selector must be a string");
-    if (node.matches(selector)) return node;
-    let currentParent = node.parentNode as DOMNode;
-    while (currentParent && currentParent.nodeName !== "#document") {
-      if (currentParent.matches(selector)) {
-        return currentParent;
-      }
-      currentParent = currentParent.parentNode as DOMNode;
-    }
-    return null;
-  };
+  defineProperty(node, "tagName", tagNameDescriptor);
+  defineProperty(node, "attributes", attributesDescriptor);
+  defineProperty(node, "id", idDescriptor);
+  defineProperty(node, "className", classNameDescriptor);
 
   return node;
 }

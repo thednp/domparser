@@ -1,6 +1,6 @@
 // parser.ts
 import type { CommentLike, NodeLike, ParseResult, RootLike, TextLike } from "./types.d.ts";
-import { getBaseAttributes, selfClosingTags, tokenize, toLowerCase, toUpperCase } from "./util.ts";
+import { getBaseAttributes, getTagCase, getTagName, selfClosingTags, tokenize } from "./util.ts";
 
 /**
  * **Parser**
@@ -37,6 +37,10 @@ export function Parser() {
         if (tokenType === "doctype") continue;
 
         if (tokenType === "text" || tokenType === "comment") {
+          // Skip empty text/comment tokens: the tokenizer emits one for an
+          // empty <script></script> / <style></style> block, and a browser does
+          // not create an empty text node for it
+          if (!value) continue;
           currentParent.children.push({
             nodeName: `#${tokenType}`,
             nodeValue: value,
@@ -45,19 +49,20 @@ export function Parser() {
         }
 
         const isClosing = value.startsWith("/");
-        const tagName = isClosing ? value.slice(1) : value.split(/[\s/>]/)[0];
-        const tagNameLower = toLowerCase(tagName);
+        // the attributes of a closing tag are ignored, the browsers match the
+        // name of the tag only
+        const tagName = getTagName(isClosing ? value.slice(1) : value, true);
+        if (!tagName) continue;
+        const { lower: tagNameLower, upper: nodeName, component } = getTagCase(tagName);
         const isSelfClosing = isSC || selfClosingTags.has(tagNameLower);
 
         // Register tag type
-        (tagName[0] === toUpperCase(tagName[0]) || tagName.includes("-") ? components : tags).add(
-          tagName,
-        );
+        (component ? components : tags).add(tagName);
 
         if (!isClosing) {
           const node: NodeLike = {
             tagName,
-            nodeName: toUpperCase(tagName),
+            nodeName,
             attributes: getBaseAttributes(value),
             children: [],
           };

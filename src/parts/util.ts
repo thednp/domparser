@@ -16,6 +16,23 @@ import type {
 
 export const ATTR_REGEX = /([^\s=]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/g;
 
+const WS_TABLE = new Uint8Array(256);
+for (const code of [9, 10, 11, 12, 13, 32, 0xa0]) WS_TABLE[code] = 1;
+
+const isWhitespace = (code: number) => {
+  if (code < 256) return WS_TABLE[code] === 1;
+  return (
+    code === 0x1680 ||
+    (code >= 0x2000 && code <= 0x200a) ||
+    code === 0x2028 ||
+    code === 0x2029 ||
+    code === 0x202f ||
+    code === 0x205f ||
+    code === 0x3000 ||
+    code === 0xfeff
+  );
+};
+
 /**
  * Get attributes from a string token and return an object
  * @param token the string token
@@ -23,15 +40,56 @@ export const ATTR_REGEX = /([^\s=]+)(?:=(?:"([^"]*)"|'([^']*)'|([^\s"']+)))?/g;
  */
 export const getBaseAttributes = (token: string) => {
   const attrs: NodeLikeAttributes = {};
-  const [tagName, ...parts] = token.split(/\s+/);
-  if (parts.length < 1) return attrs;
+  const len = token.length;
+  let index = 0;
 
-  const attrStr = token.slice(tagName.length);
-  let match: RegExpExecArray | null;
+  while (index < len && !isWhitespace(token.charCodeAt(index))) index++;
+  if (index >= len) return attrs;
 
-  while ((match = ATTR_REGEX.exec(attrStr))) {
-    const [, name, d, s, u] = match;
-    if (name !== "/") attrs[name] = d ?? s ?? u ?? "";
+  while (index < len) {
+    while (index < len && isWhitespace(token.charCodeAt(index))) index++;
+    if (index >= len) break;
+
+    const nameStart = index;
+    while (index < len) {
+      const code = token.charCodeAt(index);
+      if (isWhitespace(code) || code === 61) break;
+      index++;
+    }
+
+    if (index === nameStart) {
+      index++;
+      continue;
+    }
+
+    const name = token.slice(nameStart, index);
+    let value = "";
+
+    if (index < len && token.charCodeAt(index) === 61) {
+      const start = index + 1;
+      if (start < len) {
+        const quote = token.charCodeAt(start);
+        if (quote === 34 || quote === 39) {
+          let end = start + 1;
+          while (end < len && token.charCodeAt(end) !== quote) end++;
+          if (end < len) {
+            value = token.slice(start + 1, end);
+            index = end + 1;
+          }
+        } else if (!isWhitespace(quote)) {
+          let end = start;
+          while (end < len) {
+            const code = token.charCodeAt(end);
+            if (isWhitespace(code) || code === 34 || code === 39) break;
+            end++;
+          }
+          value = token.slice(start, end);
+          index = end;
+        }
+      }
+    }
+
+    if (name !== "/") attrs[name] = value;
   }
 
   return attrs;
@@ -50,12 +108,14 @@ export const getAttributes = (
   config?: Partial<GetAttributesOptions>,
 ): NodeLikeAttributes => {
   const { unsafeAttrs } = config || {};
+  if (!unsafeAttrs || unsafeAttrs.size === 0) return getBaseAttributes(tagStr);
+
   const baseAttrs = getBaseAttributes(tagStr);
   const attrs: NodeLikeAttributes = {};
 
-  for (const [key, value] of Object.entries(baseAttrs)) {
-    if (!unsafeAttrs || !unsafeAttrs?.has(toLowerCase(key))) {
-      attrs[key] = value;
+  for (const key in baseAttrs) {
+    if (!unsafeAttrs.has(toLowerCase(key))) {
+      attrs[key] = baseAttrs[key];
     }
   }
 
@@ -75,6 +135,41 @@ export const toLowerCase = (str: string): string => str.toLowerCase();
  * @returns The uppercase string.
  */
 export const toUpperCase = (str: string): string => str.toUpperCase();
+
+/**
+ * Cached case variants of a tag name.
+ */
+export type TagCase = {
+  lower: string;
+  upper: string;
+  component: boolean;
+};
+
+const TAG_CASE_CACHE = new Map<string, TagCase>();
+const TAG_CASE_CACHE_LIMIT = 512;
+
+/**
+ * Returns the cached case variants of a tag name.
+ * The lower case name is used for the self closing tag lookup,
+ * the upper case name is used as the node name and a tag name that
+ * starts with an upper case letter or contains a dash is a component.
+ * @param tagName The tag name.
+ * @returns The cached case variants.
+ */
+export const getTagCase = (tagName: string): TagCase => {
+  let entry = TAG_CASE_CACHE.get(tagName);
+  if (!entry) {
+    entry = {
+      lower: toLowerCase(tagName),
+      upper: toUpperCase(tagName),
+      component:
+        tagName.length > 0 && (tagName[0] === toUpperCase(tagName[0]) || tagName.includes("-")),
+    };
+    if (TAG_CASE_CACHE.size >= TAG_CASE_CACHE_LIMIT) TAG_CASE_CACHE.clear();
+    TAG_CASE_CACHE.set(tagName, entry);
+  }
+  return entry;
+};
 
 /**
  * Checks if a string starts with a specified prefix.
@@ -118,11 +213,11 @@ export const charCodeAt = (str: string, index: number): number => str.charCodeAt
  * @param desc The property descriptor.
  * @returns The object after defining the property.
  */
-// export const defineProperty = <T extends Record<string, unknown>>(
-//   obj: T,
-//   propName: PropertyKey,
-//   desc: PropertyDescriptor,
-// ): T => Object.defineProperty(obj, propName, desc);
+export const defineProperty = <T extends Record<string, unknown>>(
+  obj: T,
+  propName: PropertyKey,
+  desc: PropertyDescriptor,
+): T => Object.defineProperty(obj, propName, desc);
 
 /**
  * Defines multiple properties on an object.
@@ -171,7 +266,7 @@ export const isTag = (node: ChildLike | ChildNode): node is NodeLike | DOMNode =
  * @returns `true` if the node is a tag node, `false` otherwise.
  */
 export const isNode = (
-  node: ChildLike | ChildNode | NodeLikeAttributes | string | number,
+  node: ChildLike | ChildNode | RootLike | RootNode | NodeLikeAttributes | string | number,
 ): node is ChildLike | NodeLike | DOMNode => isObj(node) && "nodeName" in node;
 
 /**
@@ -236,6 +331,160 @@ export const DOM_ERROR = "DomParserError:";
 const DEFAULT_CHUNK_SIZE = 64 * 1024; // 65536 = 64KB
 const DEFAULT_MAX_SCRIPT_SIZE = 128 * 1024; // 131072 = 128KB
 
+const DOCTYPE = "!doctype";
+
+/**
+ * Marks the characters that change the tokenizer state inside a tag,
+ * every other character is inert while a tag is open.
+ */
+const TAG_CHARS = new Uint8Array(63);
+TAG_CHARS[34] = 1; // "
+TAG_CHARS[39] = 1; // '
+TAG_CHARS[60] = 1; // <
+TAG_CHARS[61] = 1; // =
+TAG_CHARS[62] = 1; // >
+
+/**
+ * The whitespace characters of the HTML specification, they separate the
+ * attributes of a tag and they end the unquoted value of an attribute.
+ */
+const HTML_WHITESPACE = new Uint8Array(256);
+HTML_WHITESPACE[9] = 1; // tab
+HTML_WHITESPACE[10] = 1; // line feed
+HTML_WHITESPACE[12] = 1; // form feed
+HTML_WHITESPACE[13] = 1; // carriage return
+HTML_WHITESPACE[32] = 1; // space
+
+/**
+ * Checks whether a character is a whitespace character of the HTML
+ * specification.
+ * @param code the character code
+ * @returns `true` when the character is a whitespace character
+ */
+const isHtmlWhitespace = (code: number): boolean => code < 256 && HTML_WHITESPACE[code] === 1;
+
+const SCRIPT_TAG = "script";
+const STYLE_TAG = "style";
+const PRE_TAG = "pre";
+
+/**
+ * Compares a source character with a lowercase ASCII letter, the comparison
+ * is case insensitive.
+ * @param code the character code of the source
+ * @param expected the character code of the lowercase letter
+ * @returns `true` when both characters are the same letter
+ */
+const isSameLetter = (code: number, expected: number): boolean =>
+  code === expected || (expected >= 97 && expected <= 122 && code === expected - 32);
+
+/**
+ * Checks whether the source holds the given closing tag at the given position,
+ * the name of the tag is compared case insensitively. The name must be
+ * followed by a delimiter, `</scriptx>` does not close a script.
+ * @param html the source string
+ * @param index the position of the "<" character
+ * @param name the lowercase name of the tag, e.g. "script"
+ * @returns `true` when the closing tag is at the given position
+ */
+const isClosingTag = (html: string, index: number, name: string): boolean => {
+  if (html.charCodeAt(index + 1) !== 47) return false; // 0x2f | "/"
+  for (let i = 0; i < name.length; i++) {
+    if (!isSameLetter(html.charCodeAt(index + 2 + i), name.charCodeAt(i))) return false;
+  }
+  const end = index + 2 + name.length;
+  // the source ends inside the closing tag, it does not close the element
+  if (end >= html.length) return false;
+  const next = html.charCodeAt(end);
+  return isHtmlWhitespace(next) || next === 47 || next === 62;
+};
+
+/**
+ * Finds the end of a tag, the ">" inside a quoted attribute value does not end
+ * the tag. The attributes of a closing tag are ignored by the browsers, they
+ * are only read to find the end of the tag.
+ * @param html the source string
+ * @param index the position after the name of the tag
+ * @returns the position of the ">" or -1 when the tag is not terminated
+ */
+const findTagEnd = (html: string, index: number): number => {
+  let quote = 0;
+  let afterEquals = false;
+  for (let i = index; i < html.length; i++) {
+    const char = html.charCodeAt(i);
+    if (quote) {
+      if (char === quote) quote = 0;
+      continue;
+    }
+    if (char === 62) return i; // 0x3e | ">"
+    if (char === 61) {
+      // 0x3d | "="
+      afterEquals = true;
+      continue;
+    }
+    if (char === 34 || char === 39) {
+      // 0x22 | 0x27 | the value of the attribute is quoted
+      if (afterEquals) {
+        quote = char;
+        afterEquals = false;
+      }
+      continue;
+    }
+    if (!isHtmlWhitespace(char)) afterEquals = false;
+  }
+  return -1;
+};
+
+/**
+ * Checks whether a tag token is the given tag, the name of the tag is
+ * compared case insensitively, the attributes are ignored.
+ * @param token the tag token, e.g. `script src="a.js"`
+ * @param name the lowercase name of the tag, e.g. "script"
+ * @param offset the position of the name inside the token
+ * @returns `true` when the token is the given tag
+ */
+const isTagToken = (token: string, name: string, offset = 0): boolean => {
+  const end = offset + name.length;
+  if (token.length < end) return false;
+  for (let i = 0; i < name.length; i++) {
+    if (!isSameLetter(token.charCodeAt(offset + i), name.charCodeAt(i))) return false;
+  }
+  if (token.length === end) return true;
+  const next = token.charCodeAt(end);
+  // the name must not be a prefix of a longer name
+  return isWhitespace(next) || next === 47 || next === 62;
+};
+
+/**
+ * Checks whether a tag token is a doctype declaration.
+ * @param token The tag token.
+ * @returns `true` when the token starts with `!doctype` (case-insensitive).
+ */
+const isDoctype = (token: string): boolean => {
+  if (token.length < DOCTYPE.length) return false;
+  for (let i = 0; i < DOCTYPE.length; i++) {
+    const code = token.charCodeAt(i);
+    const expected = DOCTYPE.charCodeAt(i);
+    if (code !== expected && code !== expected - 32) return false;
+  }
+  return true;
+};
+
+/**
+ * Extracts the tag name from a token without splitting the string.
+ * @param token The tag token.
+ * @param stopAtSlash Also stop at `/` and `>` characters.
+ * @returns The tag name.
+ */
+export const getTagName = (token: string, stopAtSlash = false): string => {
+  for (let i = 0; i < token.length; i++) {
+    const code = token.charCodeAt(i);
+    if (isWhitespace(code) || (stopAtSlash && (code === 47 || code === 62))) {
+      return token.slice(0, i);
+    }
+  }
+  return token;
+};
+
 /**
  * Tokenizes an HTML string into an array of HTML tokens.
  * These tokens represent opening tags, closing tags, text content, and comments.
@@ -243,12 +492,14 @@ const DEFAULT_MAX_SCRIPT_SIZE = 128 * 1024; // 131072 = 128KB
  * @returns An array of `HTMLToken` objects.
  */
 export const tokenize = (html: string, options: TokenizerOptions = {}): HTMLToken[] => {
-  const { maxScriptSize = DEFAULT_MAX_SCRIPT_SIZE, chunkSize = DEFAULT_CHUNK_SIZE } = options;
+  const {
+    maxScriptSize = DEFAULT_MAX_SCRIPT_SIZE,
+    chunkSize = DEFAULT_CHUNK_SIZE,
+    preserveWhitespace = false,
+  } = options;
 
-  const specialTags = ["script", "style"] as const;
   const tokens: HTMLToken[] = [];
   const len = html.length;
-  const COM_START = ["!--", "![CDATA["];
   let COM_TYPE = 0; // [0 = #comment, 1 = CDATA]
 
   let tokenStart = 0;
@@ -257,56 +508,52 @@ export const tokenize = (html: string, options: TokenizerOptions = {}): HTMLToke
   let inQuote = false;
   let quote = 0;
   let inPre = false;
-  let inTemplate = false;
   let inComment = false;
   let inStyleScript = false;
+  let scriptEndTag = "";
   let currentChunkStart = 0;
-  let hasEquals = false;
+  let afterEquals = false;
+  let done = false;
 
-  while (currentChunkStart < len) {
+  while (currentChunkStart < len && !done) {
     const chunkEnd = Math.min(currentChunkStart + chunkSize, len);
-    const chunk = html.slice(currentChunkStart, chunkEnd);
+    // the position the source was read up to, the raw text closing tag can end
+    // after the chunk, the source that was consumed with it must not be read
+    // again
+    let consumed = chunkEnd;
 
-    for (let i = 0; i < chunk.length; i++) {
-      const globalIndex = currentChunkStart + i;
-      const char = charCodeAt(chunk, i);
+    for (let i = currentChunkStart; i < chunkEnd; i++) {
+      const char = html.charCodeAt(i);
 
       if (inStyleScript) {
-        const endSpecialTag = specialTags.find((t) => startsWith(html, `/${t}`, globalIndex + 1));
-
-        if (char === 60 && endSpecialTag && !inTemplate && !inQuote) {
-          if (globalIndex - scriptStart < maxScriptSize) {
+        // the content of a script or a style is raw text, only the matching
+        // closing tag ends it, the quotes and the backticks have no meaning
+        if (char === 60 && isClosingTag(html, i, scriptEndTag)) {
+          if (i - scriptStart < maxScriptSize) {
+            const content = html.slice(scriptStart, i);
             tokens.push({
               tokenType: "text",
-              value: trim(html.slice(scriptStart, globalIndex)),
+              value: preserveWhitespace ? content : content.trim(),
               isSC: false,
             });
           }
           tokens.push({
             tokenType: "tag",
-            value: "/" + endSpecialTag,
+            value: html.slice(i + 1, i + scriptEndTag.length + 2),
             isSC: false,
           });
           inStyleScript = false;
-          tokenStart = globalIndex + endSpecialTag.length + 4;
-          i += endSpecialTag.length + 2;
-        } else {
-          if (globalIndex - scriptStart >= maxScriptSize) {
-            // Once we hit the limit, just skip content until closing tag
-            continue;
+          // the closing tag ends at the first ">" after its name, a ">" inside
+          // a quoted attribute value does not end the tag
+          const close = findTagEnd(html, i + scriptEndTag.length + 2);
+          if (close < 0) {
+            tokenStart = len;
+            done = true;
+            break;
           }
-          if (char === 96) {
-            // ` | 0x60
-            inTemplate = !inTemplate;
-            // " or ' | 0x22 or 0x27
-          } else if (!inTemplate && (char === 34 || char === 39)) {
-            if (!inQuote) {
-              quote = char;
-              inQuote = true;
-            } else if (char === quote) {
-              inQuote = false;
-            }
-          }
+          tokenStart = close + 1;
+          i = close;
+          consumed = Math.max(consumed, close + 1);
         }
         continue;
       }
@@ -314,95 +561,141 @@ export const tokenize = (html: string, options: TokenizerOptions = {}): HTMLToke
       if (inComment) {
         const isCommentEnd =
           COM_TYPE === 1
-            ? char === 93 && charCodeAt(html, globalIndex - 1) === 93
-            : char === 45 && charCodeAt(html, globalIndex - 1) === 45;
-        if (isCommentEnd && charCodeAt(html, globalIndex + 1) === 62) {
-          const token = html.slice(tokenStart, globalIndex + 1);
+            ? char === 93 && html.charCodeAt(i - 1) === 93
+            : char === 45 && html.charCodeAt(i - 1) === 45;
+        if (isCommentEnd && html.charCodeAt(i + 1) === 62) {
+          const token = html.slice(tokenStart, i + 1);
           const tokenValue = COM_TYPE === 1 ? escape(token) : token;
           tokens.push({
             tokenType: "comment",
-            value: `<${trim(tokenValue)}>`,
+            value: `<${tokenValue.trim()}>`,
             isSC: false,
           });
           inComment = false;
-          tokenStart = globalIndex + 2;
+          tokenStart = i + 2;
           i += 1;
         }
         continue;
       }
 
-      if (inTag && hasEquals && (char === 34 || char === 39)) {
-        if (!inQuote) {
+      if (inTag) {
+        // the value of an attribute is quoted only when the quote follows the
+        // equals sign, a quote that sits inside an unquoted value is a part
+        // of that value
+        if (inQuote) {
+          if (char === quote) inQuote = false;
+          continue;
+        }
+        if (char === 61) {
+          // 0x3d | "="
+          afterEquals = true;
+          continue;
+        }
+        if (afterEquals && (char === 34 || char === 39)) {
+          // 0x22 | 0x27 | the value of the attribute is quoted
           quote = char;
           inQuote = true;
-        } else if (char === quote) {
-          inQuote = false;
+          afterEquals = false;
+          continue;
         }
-        continue;
+        if (char > 62 || !TAG_CHARS[char]) {
+          // the inert characters of a tag
+          if (!isHtmlWhitespace(char)) afterEquals = false;
+          continue;
+        }
       }
 
-      if (char === 60 && !inQuote && !inTemplate) {
+      if (char === 60 && !inQuote) {
         // 0x3c | "<"
-        const token = html.slice(tokenStart, globalIndex);
-        const value = trim(token);
-        if (value) {
+        const token = html.slice(tokenStart, i);
+        const value = token.trim();
+        if (value || preserveWhitespace) {
           tokens.push({
             tokenType: "text",
-            value: inPre ? token : value,
+            value: inPre || preserveWhitespace ? token : value,
             isSC: false,
           });
         }
 
-        const commentStart = COM_START.find((cs) => startsWith(html, cs, globalIndex + 1));
+        const commentStart = html.startsWith("!--", i + 1)
+          ? "!--"
+          : html.startsWith("![CDATA[", i + 1)
+            ? "![CDATA["
+            : "";
         if (commentStart) {
-          COM_TYPE = COM_START.indexOf(commentStart);
+          COM_TYPE = commentStart === "![CDATA[" ? 1 : 0;
           inComment = true;
-          tokenStart = globalIndex + 1;
+          tokenStart = i + 1;
           i += commentStart.length;
           continue;
         }
 
         inTag = true;
-        hasEquals = false;
-        tokenStart = globalIndex + 1;
-      } else if (char === 62 && inTag && !inTemplate) {
+        afterEquals = false;
+        tokenStart = i + 1;
+      } else if (char === 62 && inTag) {
         // 0x3e | ">"
-        const token = html.slice(tokenStart, globalIndex);
-        if (token === "/pre") {
-          inPre = false;
-        } else if (token === "pre" || startsWith(token, "pre")) {
-          inPre = true;
+        const token = html.slice(tokenStart, i);
+        const firstCode = token.charCodeAt(0);
+        if (firstCode === 47) {
+          // 0x2f | "/" | closing tag
+          if (isTagToken(token, PRE_TAG, 1)) inPre = false;
+        } else if (firstCode === 112 || firstCode === 80) {
+          // 0x70 | "p" | 0x50 | "P" | preformatted tag
+          if (isTagToken(token, PRE_TAG)) inPre = true;
         }
-        const startSpecialTag = specialTags.find((t) => t === token || startsWith(token, t));
-        if (startSpecialTag && !endsWith(token, "/")) {
+        let startSpecialTag = "";
+        if (firstCode === 115 || firstCode === 83) {
+          // 0x73 | "s" | 0x53 | "S" | script or style tag
+          if (isTagToken(token, SCRIPT_TAG)) startSpecialTag = SCRIPT_TAG;
+          else if (isTagToken(token, STYLE_TAG)) startSpecialTag = STYLE_TAG;
+        }
+        if (startSpecialTag && !token.endsWith("/")) {
           inStyleScript = true;
-          scriptStart = globalIndex + 1;
+          scriptEndTag = startSpecialTag;
+          scriptStart = i + 1;
         }
 
-        const isDocType = startsWith(toLowerCase(token), "!doctype");
+        const isDocType = firstCode === 33 && isDoctype(token);
 
         if (token) {
-          const isSC = endsWith(token, "/");
-          const [tagName] = token.split(/\s/);
-          const value = inQuote ? tagName + (isSC ? "/" : "") : token;
+          const isSC = token.endsWith("/");
           tokens.push({
             tokenType: isDocType ? "doctype" : "tag",
-            value: isSC ? trim(value.slice(0, -1)) : trim(value),
+            value: isSC ? token.slice(0, -1).trim() : token.trim(),
             isSC,
           });
         }
-        tokenStart = globalIndex + 1;
+        tokenStart = i + 1;
         inTag = false;
         inQuote = false;
-        hasEquals = false;
-      } else {
-        if (char === 61) hasEquals = true; // "=" detected
+        afterEquals = false;
+      } else if (!inTag) {
+        // Text run, jump straight to the next tag start.
+        const nextTag = html.indexOf("<", i);
+        // the source holds no more tags, the rest of it is text
+        if (nextTag < 0) {
+          done = true;
+          break;
+        }
+        if (nextTag >= chunkEnd) break;
+        i = nextTag - 1;
       }
     }
-    currentChunkStart = chunkEnd;
+    currentChunkStart = consumed;
   }
 
-  const lastToken = inStyleScript ? "" : trim(html.slice(tokenStart));
+  // the content of a raw text element that is never closed is still its text,
+  // an unterminated quoted value leaves the tag open, the rest of the source
+  // is a part of that value, the incomplete tag is dropped
+  const tail = inStyleScript
+    ? len - scriptStart < maxScriptSize
+      ? html.slice(scriptStart)
+      : ""
+    : inTag && inQuote
+      ? ""
+      : html.slice(tokenStart);
+  const lastToken = preserveWhitespace ? tail : trim(tail);
   if (lastToken) {
     tokens.push({
       tokenType: "text",
