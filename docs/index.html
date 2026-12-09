@@ -177,7 +177,7 @@
         transition:
           transform 0.16s ease,
           border-color 0.16s ease,
-          background 0.16s ease;
+          background-color 0.16s ease;
       }
 
       .link:hover,
@@ -303,7 +303,7 @@
         cursor: pointer;
         transition:
           color 0.16s ease,
-          background 0.16s ease;
+          background-color 0.16s ease;
       }
 
       .segmented input {
@@ -326,9 +326,42 @@
         text-transform: uppercase;
       }
 
+      .field-wrap {
+        display: grid;
+        gap: 0.35rem;
+      }
+
+      .toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 0.75rem;
+        color: var(--muted);
+        font-size: 0.75rem;
+        letter-spacing: 0.06em;
+        cursor: pointer;
+        user-select: none;
+      }
+
+      .toggle input {
+        width: auto;
+        padding: 0;
+        accent-color: var(--accent);
+        cursor: pointer;
+      }
+
+      .toggle[data-disabled="true"] {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      #query-wrap.hidden {
+        display: none;
+      }
+
+      input,
       textarea {
         width: 100%;
-        min-height: clamp(320px, 46vh, 620px);
         padding: 1rem;
         border: 1px solid var(--border);
         border-radius: 16px;
@@ -341,6 +374,11 @@
         tab-size: 2;
       }
 
+      textarea {
+        min-height: clamp(320px, 46vh, 620px);
+      }
+
+      input:focus-visible,
       textarea:focus-visible,
       output:focus-visible {
         outline: 2px solid var(--accent);
@@ -409,6 +447,139 @@
         border-top: 1px solid var(--border);
         color: var(--muted);
         font-size: 0.78rem;
+      }
+
+      .error-banner {
+        padding: 0.85rem 1rem;
+        border: 1px solid rgba(255, 122, 122, 0.45);
+        border-radius: 16px;
+        background: rgba(255, 122, 122, 0.09);
+        color: #ffb4b4;
+        font-size: 0.82rem;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+
+      .error-banner b {
+        display: block;
+        margin-bottom: 0.35rem;
+        color: #ff8f8f;
+        font-weight: 500;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .stress {
+        margin-top: 1.25rem;
+      }
+
+      .stress-note {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.8rem;
+      }
+
+      .known {
+        color: #ffcf70;
+      }
+
+      .case-grid {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+
+      .case {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.45rem 0.8rem;
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        background: rgba(0, 0, 0, 0.25);
+        color: var(--ink);
+        font-family: var(--font-mono);
+        font-size: 0.76rem;
+        cursor: pointer;
+        transition:
+          transform 0.16s ease,
+          border-color 0.16s ease,
+          color 0.16s ease;
+      }
+
+      .case:hover,
+      .case:focus-visible {
+        transform: translateY(-1px);
+        border-color: var(--border-strong);
+        color: var(--accent);
+      }
+
+      .case::before {
+        content: "";
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--muted);
+      }
+
+      .case[data-state="ok"]::before {
+        background: #7ee787;
+        box-shadow: 0 0 10px rgba(126, 231, 135, 0.7);
+      }
+
+      .case[data-state="error"]::before {
+        background: #ff7a7a;
+        box-shadow: 0 0 10px rgba(255, 122, 122, 0.7);
+      }
+
+      .case[data-state="error"] {
+        border-color: rgba(255, 122, 122, 0.4);
+        color: #ffb4b4;
+      }
+
+      .case[data-active="true"] {
+        border-color: var(--border-strong);
+        color: var(--accent);
+      }
+
+      .results {
+        display: grid;
+        gap: 0.4rem;
+      }
+
+      .results:empty {
+        display: none;
+      }
+
+      .result {
+        display: grid;
+        grid-template-columns: minmax(140px, 200px) 1fr;
+        gap: 0.75rem;
+        padding: 0.55rem 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: rgba(0, 0, 0, 0.2);
+        font-size: 0.78rem;
+      }
+
+      .result b {
+        font-weight: 500;
+        color: var(--accent);
+      }
+
+      .result[data-state="error"] b {
+        color: #ff8f8f;
+      }
+
+      .result span {
+        color: var(--muted);
+        word-break: break-word;
+      }
+
+      @media (max-width: 640px) {
+        .result {
+          grid-template-columns: 1fr;
+        }
       }
 
       .footer a {
@@ -504,6 +675,10 @@
                 DomParser
               </label>
             </div>
+            <label class="toggle" id="lenient-toggle" data-disabled="true">
+              <input type="checkbox" id="lenient" name="lenient" />
+              Lenient mode
+            </label>
           </div>
 
           <label class="field" for="input"> Paste HTML in Here </label>
@@ -515,7 +690,7 @@
     <title>Example</title>
     <style id="my-style">p {margin: 0}</style>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <script>const test = `<script>let a = 0;</script>`;</script>
+    <script>const test = `<script>let a = 0;<\/script>`;</script>
     <![CDATA[
     /* This could contain unescaped chars like < or & */
     ]]>
@@ -548,6 +723,11 @@
 </html>
           </textarea>
           <p id="input-help" class="visually-hidden">Edit the HTML to update the parsed output.</p>
+
+          <div class="field-wrap" id="query-wrap">
+            <label class="field" for="query"> Query Selector </label>
+            <input type="text" id="query" name="query" spellcheck="false" value="p" />
+          </div>
         </div>
 
         <div class="panel">
@@ -558,9 +738,30 @@
 
           <output id="output" aria-live="polite"></output>
 
-          <label class="field" for="code" id="serialized-label"> Serialized Output </label>
+          <div class="error-banner" id="error" hidden></div>
+
+          <output id="query-output" aria-live="polite"></output>
+
+          <span class="field" id="serialized-label"> Serialized Output </span>
           <pre id="code"></pre>
         </div>
+      </section>
+
+      <section class="panel stress reveal">
+        <div class="panel-head">
+          <h2 class="panel-title">Stress Cases</h2>
+          <div class="links">
+            <button class="link" id="run-all" type="button">Run all</button>
+          </div>
+        </div>
+        <p class="stress-note">
+          Edge cases reported by downstream consumers. Click a case to load its markup, or run all
+          to see how the selected parser handles every case. Cases marked
+          <span class="known">known issue</span> are documented limitations of the current
+          implementation.
+        </p>
+        <div class="case-grid" id="cases"></div>
+        <div class="results" id="results"></div>
       </section>
 
       <footer class="footer reveal">
@@ -583,9 +784,159 @@
 
       const radios = Array.from(document.getElementsByTagName("input"));
       const [input] = document.getElementsByTagName("textarea");
+      const [query] = document.getElementsByName("query");
       const [output] = document.getElementsByTagName("output");
+      const queryOutput = document.getElementById("query-output");
       const [pre] = document.getElementsByTagName("pre");
       const serializedLabel = document.getElementById("serialized-label");
+      const queryWrap = document.getElementById("query-wrap");
+      const errorBanner = document.getElementById("error");
+      const casesGrid = document.getElementById("cases");
+      const resultsBox = document.getElementById("results");
+      const runAllButton = document.getElementById("run-all");
+      const lenientInput = document.getElementById("lenient");
+      const lenientToggle = document.getElementById("lenient-toggle");
+
+      const STRESS_CASES = [
+        {
+          id: "gt-in-value",
+          label: "gt in value",
+          html: `<svg data-x="a>b"/>`,
+          note: "the > inside the attribute value does not end the tag",
+        },
+        {
+          id: "cdata",
+          label: "cdata",
+          html: `<svg><text><![CDATA[a < b & c]]></text></svg>`,
+          note: "a CDATA section becomes an escaped comment node",
+        },
+        {
+          id: "entities",
+          label: "entities",
+          html: `<svg data-a="a&b" data-b="&#160;"><text>&copy; &#8212;</text></svg>`,
+          note: "XML entities stay encoded",
+        },
+        {
+          id: "shape-children",
+          label: "shape children",
+          html: `<svg><path d="M0 0"><title>a title</title></path></svg>`,
+          note: "the title becomes a sibling of the path",
+        },
+        {
+          id: "longer-closing-name",
+          label: "longer closing name",
+          html: `<svg><script>a<\/scriptx>b<\/script></svg>`,
+          note: "<\/scriptx> does not close the script element",
+        },
+        {
+          id: "unbalanced-quote",
+          label: "unbalanced quote",
+          html: `<svg><script>// don't panic<\/script><text>after<\/text></svg>`,
+          note: "an unbalanced quote does not swallow the document",
+        },
+        {
+          id: "empty-tag",
+          label: "empty tag",
+          html: `<svg><></></svg>`,
+          note: "an empty tag name",
+        },
+        {
+          id: "unterminated",
+          label: "unterminated tag",
+          html: `<svg><g`,
+          note: "an unterminated tag becomes a text node",
+        },
+        {
+          id: "xml-instruction",
+          label: "xml instruction",
+          html: `<?xml version="1.0" encoding="utf-8"?><svg width="1"/>`,
+          note: "the trailing ? of the instruction becomes an attribute",
+        },
+        {
+          id: "quote-in-value",
+          label: "quote in value",
+          html: `<svg data-x="Say "hi""/>`,
+          note: "a nested quote inside a value",
+        },
+        {
+          id: "duplicate-attribute",
+          label: "duplicate attribute",
+          html: `<svg width="1" width="2"/>`,
+          note: "the last value of a duplicate attribute wins",
+        },
+        {
+          id: "proto-attribute",
+          label: "proto attribute",
+          html: `<svg __proto__="x" constructor="y"/>`,
+          note: "the __proto__ attribute is dropped",
+        },
+        {
+          id: "mismatched-tags",
+          label: "mismatched tags",
+          html: `<div><span></div></span>`,
+          note: "a mismatched closing tag",
+        },
+        {
+          id: "unclosed-tag",
+          label: "unclosed tag",
+          html: `<div><span>text`,
+          note: "a tag that is never closed",
+        },
+        {
+          id: "script",
+          label: "script",
+          html: `<svg><script>if (a < b && c > d) { x(); }<\/script></svg>`,
+          note: "raw text content with comparison operators",
+        },
+        {
+          id: "style",
+          label: "style",
+          html: `<svg><style>.a{fill:red}</style></svg>`,
+          note: "raw text content in a style element",
+        },
+        {
+          id: "pre-whitespace",
+          label: "pre whitespace",
+          html: `<pre>  a  </pre>`,
+          note: "whitespace inside pre is preserved",
+        },
+        {
+          id: "self-closing-spaces",
+          label: "self closing spaces",
+          html: `<svg><path d="M0 0" /></svg>`,
+          note: "a self closing tag with a space before the slash",
+        },
+        {
+          id: "text-around-root",
+          label: "text around root",
+          html: `hello <svg width="1"/> bye`,
+          note: "text before and after the root element",
+        },
+        {
+          id: "single-quoted",
+          label: "single quoted",
+          html: `<svg a='1' b=2 c/>`,
+          note: "single quoted, unquoted and valueless attributes",
+        },
+        {
+          id: "doctype",
+          label: "doctype",
+          html: `<!DOCTYPE svg PUBLIC "x" "y"><svg/>`,
+          note: "a doctype with public and system ids",
+        },
+        {
+          id: "comments",
+          label: "comments",
+          html: `<svg><!-- a comment --><path d="M0 0"/></svg>`,
+          note: "a comment between elements",
+        },
+        {
+          id: "custom-element",
+          label: "custom element",
+          html: `<svg><LinearGradient id="a"/><my-element id="b"/></svg>`,
+          note: "a component and a custom element name",
+        },
+      ];
 
       function debounce(func, delay = 280) {
         let timeoutId;
@@ -595,7 +946,18 @@
         };
       }
 
-      function render({ parserType, doc, tags, components, elapsed }) {
+      function showError(error) {
+        errorBanner.hidden = false;
+        errorBanner.innerHTML = `<b>Parser error</b>${escape(error?.message || String(error))}`;
+        queryOutput.innerHTML = "";
+      }
+
+      function clearError() {
+        errorBanner.hidden = true;
+        errorBanner.innerHTML = "";
+      }
+
+      function render({ parserType, doc, tags, components, elapsed, queryMatches, repairs }) {
         const safeTags = tags.map((tag) => escape(tag)).join(", ");
         const safeComponents = components.length
           ? components.map((component) => escape(component)).join(", ")
@@ -608,26 +970,151 @@
         pre.innerText = serialized;
         serializedLabel.innerText = hasDomApi ? "Serialized Output" : "Parser Output";
 
+        queryWrap.classList.toggle("hidden", !hasDomApi);
+
+        let queryHtml = "";
+        if (hasDomApi && queryMatches) {
+          const safeMatches = queryMatches
+            .map((node) => escape(node.outerHTML || node.textContent || ""))
+            .slice(0, 10);
+          const more = queryMatches.length > 10 ? ` … (+${queryMatches.length - 10} more)` : "";
+          queryHtml = `
+<p><b>Query</b>: ${escape(query.value || "")}</p>
+<p><b>Matches</b>: ${queryMatches.length}${more}</p>
+${safeMatches.map((m) => `<p>${m}</p>`).join("")}
+`;
+        }
+        queryOutput.innerHTML = queryHtml;
+
+        const repairHtml =
+          repairs && repairs.length
+            ? `<p><b>Repairs</b>: ${repairs.length}</p>
+${repairs
+  .slice(0, 5)
+  .map((repair) => `<p>${escape(repair.type)}: ${escape(repair.tag || "")}</p>`)
+  .join("")}`
+            : "";
+
         output.innerHTML = `
-      < p > <b>Parser</b>: ${parserType}</p>
+<p><b>Parser</b>: ${parserType}</p>
 <p><b>Parse time</b>: ${elapsed.toFixed(2)}ms</p>
 <p><b>Tags</b>: ${safeTags || "none"}</p>
 <p><b>Components</b>: ${safeComponents}</p>
+${repairHtml}
 `;
       }
 
       const update = debounce(() => {
         const parserType = radios.find((radio) => radio.checked)?.value || "DomParser";
+        const lenient = parserType === "DomParser" && lenientInput.checked;
         const started = performance.now();
-        const { root: doc, components, tags } = parsers[parserType]().parseFromString(input.value);
-        const elapsed = performance.now() - started;
+        try {
+          const {
+            root: doc,
+            components,
+            tags,
+            repairs,
+          } = parsers[parserType](lenient ? { lenient: true } : undefined).parseFromString(
+            input.value,
+          );
+          const elapsed = performance.now() - started;
+          clearError();
 
-        render({ parserType, doc, tags, components, elapsed });
+          let queryMatches;
+          const hasDomApi = parserType === "DomParser";
+          if (hasDomApi) {
+            const selector = (query.value || "").trim();
+            if (selector) {
+              try {
+                queryMatches = Array.from(doc.querySelectorAll(selector));
+              } catch {
+                queryMatches = [];
+              }
+            } else {
+              queryMatches = [];
+            }
+          }
+
+          render({ parserType, doc, tags, components, elapsed, queryMatches, repairs });
+        } catch (error) {
+          showError(error);
+        }
       });
 
+      function buildCases() {
+        casesGrid.innerHTML = "";
+        for (const testCase of STRESS_CASES) {
+          const button = document.createElement("button");
+          button.type = "button";
+          button.className = "case";
+          button.dataset.case = testCase.id;
+          button.textContent = testCase.label;
+          button.title = testCase.note;
+          button.addEventListener("click", () => {
+            input.value = testCase.html;
+            for (const item of casesGrid.children) {
+              item.dataset.active = item === button ? "true" : "false";
+            }
+            update();
+          });
+          casesGrid.append(button);
+        }
+      }
+
+      function runAllCases() {
+        const parserType = radios.find((radio) => radio.checked)?.value || "DomParser";
+        const lenient = parserType === "DomParser" && lenientInput.checked;
+        const parser = parsers[parserType](lenient ? { lenient: true } : undefined);
+        const rows = [];
+        let failures = 0;
+
+        for (const testCase of STRESS_CASES) {
+          let state = "ok";
+          let detail = testCase.note;
+          try {
+            parser.parseFromString(testCase.html);
+          } catch (error) {
+            state = "error";
+            failures++;
+            detail = error?.message || String(error);
+          }
+          const button = casesGrid.querySelector(`[data-case="${testCase.id}"]`);
+          if (button) button.dataset.state = state;
+          rows.push(
+            `<div class="result" data-state="${state}"><b>${escape(testCase.label)}</b><span>${escape(
+              detail,
+            )}</span></div>`,
+          );
+        }
+
+        resultsBox.innerHTML =
+          `<div class="result" data-state="${failures ? "error" : "ok"}"><b>${escape(
+            parserType,
+          )}</b><span>${STRESS_CASES.length - failures}/${STRESS_CASES.length} parsed without an error</span></div>` +
+          rows.join("");
+      }
+
       input.addEventListener("input", update);
-      radios.forEach((radio) => radio.addEventListener("change", update));
+      query.addEventListener("input", update);
+      radios.forEach((radio) =>
+        radio.addEventListener("change", () => {
+          syncLenientState();
+          update();
+        }),
+      );
+      lenientInput.addEventListener("change", update);
+      runAllButton.addEventListener("click", runAllCases);
+      buildCases();
+      syncLenientState();
       update();
+
+      function syncLenientState() {
+        const parserType = radios.find((radio) => radio.checked)?.value || "DomParser";
+        const supported = parserType === "DomParser";
+        lenientToggle.dataset.disabled = supported ? "false" : "true";
+        lenientInput.disabled = !supported;
+        if (!supported) lenientInput.checked = false;
+      }
     </script>
   </body>
 </html>
