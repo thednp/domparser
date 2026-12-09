@@ -4,7 +4,7 @@ const require_prototype = require("./prototype-Dc3tKMIK.cjs");
 const require_parser = require("./parser.cjs");
 const require_dom_parser = require("./dom-parser.cjs");
 // src/index.ts
-const version = "0.3.0";
+const version = "0.3.1";
 exports.ATTR_REGEX = require_util.ATTR_REGEX;
 exports.DOM_ERROR = require_util.DOM_ERROR;
 exports.DomParser = require_dom_parser.DomParser;

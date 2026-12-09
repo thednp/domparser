@@ -35,7 +35,7 @@ import {
 import { Parser } from "./parser.js";
 import { DomParser } from "./dom-parser.js";
 // src/index.ts
-const version = "0.3.0";
+const version = "0.3.1";
 export {
   ATTR_REGEX,
   DOM_ERROR,
