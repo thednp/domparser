@@ -237,6 +237,8 @@ type SelectorPart = {
   type: "#" | "." | "[" | "";
   name: string;
   value?: string;
+  /** The operator of an attribute selector: `=`, `*=`, `^=`, `$=`, `~=` or `|=`. */
+  op?: string;
 };
 /**
  * Represents NodeLike attributes

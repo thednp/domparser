@@ -4,53 +4,55 @@ const require_util = require("./util-9jOzYhiJ.cjs");
 * Create a selector cache to help improve `match` based queries
 * (matches, querySelector, querySelectorAll).
 */
-var SelectorCacheMap = class extends Map {
-	hits = 0;
-	misses = 0;
-	constructor() {
-		super();
-		this.misses = 0;
-		this.hits = 0;
-	}
-	hit() {
-		this.hits += 1;
-	}
-	miss() {
-		this.misses += 1;
-	}
-	getMatchFunction(selector, maxSize = 100) {
-		let matchFn = this.get(selector);
+const createSelectorCache = () => {
+	const cache = /* @__PURE__ */ new Map();
+	let hits = 0;
+	let misses = 0;
+	const hit = () => {
+		hits += 1;
+	};
+	const miss = () => {
+		misses += 1;
+	};
+	const getMatchFunction = (selector, maxSize = 100) => {
+		let matchFn = cache.get(selector);
 		if (!matchFn) {
-			this.miss();
-			if (this.size >= maxSize) {
-				const firstKey = this.keys().next().value;
-				this.delete(firstKey);
+			miss();
+			if (cache.size >= maxSize) {
+				const firstKey = cache.keys().next().value;
+				cache.delete(firstKey);
 			}
 			const selectorGroups = selector.split(",").map((s) => parseSelector(s.trim()));
 			matchFn = (node) => selectorGroups.some((parts) => parts.length > 0 && matchParts(node, parts));
-			this.set(selector, matchFn);
-		} else this.hit();
+			cache.set(selector, matchFn);
+		} else hit();
 		return matchFn;
-	}
-	clear() {
-		super.clear();
-		this.misses = 0;
-		this.hits = 0;
-	}
-	getStats() {
-		return {
-			size: this.size,
-			hits: this.hits,
-			misses: this.misses,
-			hitRate: this.hits / (this.hits + this.misses || 1)
-		};
-	}
+	};
+	const clear = () => {
+		Map.prototype.clear.call(cache);
+		misses = 0;
+		hits = 0;
+	};
+	const getStats = () => ({
+		size: cache.size,
+		hits,
+		misses,
+		hitRate: hits / (hits + misses || 1)
+	});
+	return Object.assign(cache, {
+		hit,
+		miss,
+		getMatchFunction,
+		clear,
+		getStats
+	});
 };
-const selectorCache = new SelectorCacheMap();
-const SELECTOR_REGEX = /([.#]?[\w-]+|\[[\w-]+(?:=[^\]]+)?\])+/g;
+const selectorCache = createSelectorCache();
+const SELECTOR_REGEX = /(\*|[.#]?[\w-]+|\[[\w-]+(?:[*^$~|]?=[^\]]+)?\])/g;
 /**
 * Parses a CSS selector string into an array of selector parts.
 * Each part represents a segment of the selector (e.g., tag name, class, id, attribute).
+* Combinators and pseudo selectors are not supported, they are ignored.
 * @param selector The CSS selector string to parse.
 * @returns An array of `SelectorPart` objects representing the parsed selector.
 */
@@ -68,12 +70,27 @@ const parseSelector = (selector) => {
 		value: match.slice(1)
 	});
 	else if (require_util.startsWith(match, "[")) {
-		const [name, value] = match.slice(1, -1).split("=");
-		parts.push({
+		const inner = match.slice(1, -1);
+		const eq = inner.indexOf("=");
+		if (eq < 0) parts.push({
 			type: "[",
-			name,
-			value: value ? value.replace(/['"]/g, "") : void 0
+			name: inner
 		});
+		else {
+			let name = inner.slice(0, eq);
+			let op = "=";
+			const last = name.charAt(name.length - 1);
+			if (last === "*" || last === "^" || last === "$" || last === "~" || last === "|") {
+				op = last + "=";
+				name = name.slice(0, -1);
+			}
+			parts.push({
+				type: "[",
+				name,
+				value: inner.slice(eq + 1).replace(/['"]/g, ""),
+				op
+			});
+		}
 	} else parts.push({
 		type: "",
 		name: require_util.toLowerCase(match),
@@ -96,9 +113,18 @@ const matchParts = (node, parts) => parts.every((part) => {
 		}
 		case "[": {
 			const attrValue = node.attributes.get(part.name);
-			return part.value ? attrValue === part.value : attrValue !== void 0;
+			if (attrValue === void 0) return false;
+			if (part.value === void 0) return true;
+			switch (part.op) {
+				case "*=": return attrValue.includes(part.value);
+				case "^=": return require_util.startsWith(attrValue, part.value);
+				case "$=": return require_util.endsWith(attrValue, part.value);
+				case "~=": return (" " + attrValue + " ").includes(" " + part.value + " ");
+				case "|=": return attrValue === part.value || require_util.startsWith(attrValue, part.value + "-");
+				default: return attrValue === part.value;
+			}
 		}
-		default: return node.nodeName === part.value;
+		default: return part.value === "*" ? node.nodeName.charCodeAt(0) !== 35 : node.nodeName === part.value;
 	}
 });
 /**
@@ -195,15 +221,20 @@ const isPreformatted = (node) => {
 	return false;
 };
 /**
-* Recursively collects all DOMNode descendants into the output array.
+* Collects all DOMNode descendants into the output array in document order.
+* The walk is iterative, the depth of the tree cannot overflow the stack.
 * @param node The node to collect from
 * @param output Accumulator array
 */
 const collectSubtree = (node, output) => {
+	const stack = [];
 	const { children } = node;
-	for (let i = 0; i < children.length; i++) {
-		output.push(children[i]);
-		collectSubtree(children[i], output);
+	for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+	while (stack.length) {
+		const current = stack.pop();
+		output.push(current);
+		const currentChildren = current.children;
+		for (let i = currentChildren.length - 1; i >= 0; i--) stack.push(currentChildren[i]);
 	}
 };
 const PARENT = Symbol("parent");
@@ -214,21 +245,21 @@ const TAG_NAME = Symbol("tagName");
 const ATTRS = Symbol("attributes");
 const parentNodeDescriptor = {
 	enumerable: false,
-	configurable: true,
+	configurable: false,
 	get() {
 		return this[PARENT];
 	}
 };
 const ownerDocumentDescriptor = {
 	enumerable: false,
-	configurable: true,
+	configurable: false,
 	get() {
 		return this[OWNER];
 	}
 };
 const textContentDescriptor = {
 	enumerable: false,
-	configurable: true,
+	configurable: false,
 	get() {
 		return textContent(this);
 	},
@@ -241,56 +272,56 @@ const textContentDescriptor = {
 };
 const idDescriptor = {
 	enumerable: true,
-	configurable: true,
+	configurable: false,
 	get() {
 		return this.attributes.get("id") ?? "";
 	}
 };
 const classNameDescriptor = {
 	enumerable: true,
-	configurable: true,
+	configurable: false,
 	get() {
 		return this.attributes.get("class") ?? "";
 	}
 };
 const tagNameDescriptor = {
 	enumerable: true,
-	configurable: true,
+	configurable: false,
 	get() {
 		return this[TAG_NAME];
 	}
 };
 const attributesDescriptor = {
 	enumerable: true,
-	configurable: true,
+	configurable: false,
 	get() {
 		return this[ATTRS];
 	}
 };
 const innerHTMLDescriptor = {
 	enumerable: false,
-	configurable: true,
+	configurable: false,
 	get() {
 		return innerHTML(this);
 	}
 };
 const innerTextDescriptor = {
 	enumerable: false,
-	configurable: true,
+	configurable: false,
 	get() {
 		return innerText(this, isPreformatted(this));
 	}
 };
 const preformattedDescriptor = {
 	enumerable: false,
-	configurable: true,
+	configurable: false,
 	get() {
 		return isPreformatted(this);
 	}
 };
 const outerHTMLDescriptor = {
 	enumerable: false,
-	configurable: true,
+	configurable: false,
 	get() {
 		return outerHTML(this);
 	}
@@ -516,21 +547,21 @@ Object.defineProperties(textProto, {
 });
 const documentElementDescriptor = {
 	enumerable: true,
-	configurable: true,
+	configurable: false,
 	get() {
 		return this.children.find((n) => n.nodeName === "HTML");
 	}
 };
 const headDescriptor = {
 	enumerable: true,
-	configurable: true,
+	configurable: false,
 	get() {
 		return this.children.find((n) => n.nodeName === "HTML")?.children.find((n) => n.nodeName === "HEAD");
 	}
 };
 const bodyDescriptor = {
 	enumerable: true,
-	configurable: true,
+	configurable: false,
 	get() {
 		return this.children.find((n) => n.nodeName === "HTML")?.children.find((n) => n.nodeName === "BODY");
 	}
@@ -550,38 +581,51 @@ const deregisterSubtree = (child, ownerDocument) => {
 		ownerDocument.deregister(subtree[i]);
 	}
 };
-/**
-* Generates text string from node's children textContent.
-* The comment nodes are not part of the text content, the same way the
-* native DOM API does it.
-* @param node The node whose children to stringify
-* @returns textContent string
-*/
 const textContent = (node) => {
-	if (!require_util.isTag(node)) return node.nodeValue;
-	const { childNodes, nodeName } = node;
-	if (nodeName === "BR") return "\n";
-	if (!childNodes.length) return "";
-	let output = "";
-	let previousBlock = false;
-	let first = true;
-	for (let i = 0; i < childNodes.length; i++) {
-		const child = childNodes[i];
-		if (child.nodeName === "#comment") continue;
-		const block = isBlockTag(child);
-		if (!first && (previousBlock || block)) output += "\n";
-		output += require_util.isTag(child) ? textContent(child) : child.nodeValue;
-		previousBlock = block;
-		first = false;
+	const parts = [];
+	const stack = [{
+		kind: "node",
+		node
+	}];
+	while (stack.length) {
+		const task = stack.pop();
+		if (task.kind === "raw") {
+			parts.push(task.value);
+			continue;
+		}
+		const current = task.node;
+		if (!require_util.isTag(current)) {
+			parts.push(current.nodeValue);
+			continue;
+		}
+		if (current.nodeName === "BR") {
+			parts.push("\n");
+			continue;
+		}
+		const { childNodes } = current;
+		if (!childNodes.length) continue;
+		const sequence = [];
+		let previousBlock = false;
+		let first = true;
+		for (let i = 0; i < childNodes.length; i++) {
+			const child = childNodes[i];
+			if (child.nodeName === "#comment") continue;
+			const block = isBlockTag(child);
+			if (!first && (previousBlock || block)) sequence.push({
+				kind: "raw",
+				value: "\n"
+			});
+			sequence.push({
+				kind: "node",
+				node: child
+			});
+			previousBlock = block;
+			first = false;
+		}
+		for (let i = sequence.length - 1; i >= 0; i--) stack.push(sequence[i]);
 	}
-	return output;
+	return parts.join("");
 };
-/**
-* Generates HTML string for node's children
-* @param node The node whose children to stringify
-* @param depth Current indentation depth
-* @returns innerHTML string
-*/
 /**
 * Collapses whitespace runs into a single space.
 * @param text The text to collapse.
@@ -594,88 +638,187 @@ const collapseWhitespace = (text) => text.replace(/\s+/g, " ");
 * @returns The trimmed text.
 */
 const trimLineEnd = (text) => text.replace(/[^\S\n]+$/, "");
-/**
-* Generates the rendered text of a node, the way a browser renders it:
-* block level elements break the text flow, inline elements do not,
-* whitespace runs collapse into a single space and the text of `pre`
-* elements and their descendants is kept as it is.
-* @param node The node to stringify
-* @param preserve Whether the whitespace of the node is meaningful
-* @returns innerText string
-*/
 const innerText = (node, preserve) => {
-	const { childNodes, nodeName } = node;
-	if (nodeName === "SCRIPT" || nodeName === "STYLE") return "";
-	if (nodeName === "BR") return "\n";
-	if (!childNodes.length) return "";
-	const keep = preserve || nodeName === "PRE" || nodeName === "TEXTAREA";
+	const rootKeep = preserve || node.nodeName === "PRE" || node.nodeName === "TEXTAREA";
 	let output = "";
-	let previousBlock = false;
-	let first = true;
-	for (let i = 0; i < childNodes.length; i++) {
-		const child = childNodes[i];
-		if (child.nodeName === "#comment") continue;
-		if (require_util.isTag(child) && (child.nodeName === "SCRIPT" || child.nodeName === "STYLE")) continue;
-		const block = isBlockTag(child);
-		if (!keep && !first && (previousBlock || block)) {
+	const stack = [{
+		kind: "node",
+		node,
+		preserve
+	}];
+	while (stack.length) {
+		const task = stack.pop();
+		if (task.kind === "sep") {
 			output = trimLineEnd(output);
 			if (output && !output.endsWith("\n")) output += "\n";
+			continue;
 		}
-		if (!require_util.isTag(child)) {
-			const text = keep ? child.nodeValue : collapseWhitespace(child.nodeValue);
-			output += !keep && (!output || output.endsWith("\n")) ? text.replace(/^\s+/, "") : text;
-		} else output += innerText(child, keep);
-		previousBlock = block;
-		first = false;
+		if (task.kind === "trim") {
+			output = trimLineEnd(output);
+			continue;
+		}
+		if (task.kind === "text") {
+			const text = task.keep ? task.value : collapseWhitespace(task.value);
+			output += !task.keep && (!output || output.endsWith("\n")) ? text.replace(/^\s+/, "") : text;
+			continue;
+		}
+		const { childNodes, nodeName } = task.node;
+		if (nodeName === "SCRIPT" || nodeName === "STYLE") continue;
+		if (nodeName === "BR") {
+			output += "\n";
+			continue;
+		}
+		if (!childNodes.length) continue;
+		const keep = task.preserve || nodeName === "PRE" || nodeName === "TEXTAREA";
+		const sequence = [];
+		let previousBlock = false;
+		let first = true;
+		for (let i = 0; i < childNodes.length; i++) {
+			const child = childNodes[i];
+			if (child.nodeName === "#comment") continue;
+			if (require_util.isTag(child) && (child.nodeName === "SCRIPT" || child.nodeName === "STYLE")) continue;
+			const block = isBlockTag(child);
+			if (!keep && !first && (previousBlock || block)) sequence.push({ kind: "sep" });
+			if (!require_util.isTag(child)) sequence.push({
+				kind: "text",
+				value: child.nodeValue,
+				keep
+			});
+			else sequence.push({
+				kind: "node",
+				node: child,
+				preserve: keep
+			});
+			previousBlock = block;
+			first = false;
+		}
+		if (!keep) sequence.push({ kind: "trim" });
+		for (let i = sequence.length - 1; i >= 0; i--) stack.push(sequence[i]);
 	}
-	return keep ? output : trimLineEnd(output);
+	return rootKeep ? output : trimLineEnd(output);
 };
-const innerHTML = (node, depth = 0) => {
-	const { childNodes } = node;
+/**
+* Escapes the quote of an attribute value, so a value can never break out of
+* the attribute when the node is serialized. The other characters are kept
+* as they are, the parser does not decode entities and the serialized output
+* passes them through.
+* @param value The attribute value.
+* @returns The escaped value.
+*/
+const escapeAttribute = (value) => value.includes("\"") ? value.replace(/"/g, "&quot;") : value;
+/**
+* Escapes the "<" of a text node, so a text node can never be re-parsed as a
+* tag when the node is serialized. The content of script and style elements
+* is raw text and is not escaped.
+* @param value The text content.
+* @returns The escaped text.
+*/
+const escapeText = (value) => value.includes("<") ? value.replace(/</g, "&lt;") : value;
+const serialize = (initial) => {
 	const parts = [];
-	let previousBlock = false;
-	let first = true;
-	for (let i = 0; i < childNodes.length; i++) {
-		const child = childNodes[i];
-		if (child.nodeName === "#comment") continue;
-		const block = isBlockTag(child);
-		if (!first && (previousBlock || block)) parts.push("\n");
-		parts.push(require_util.isTag(child) ? outerHTML(child, depth, block) : child.nodeValue);
-		previousBlock = block;
-		first = false;
+	const stack = [initial];
+	while (stack.length) {
+		const task = stack.pop();
+		if (task.kind === "raw") {
+			parts.push(task.value);
+			continue;
+		}
+		if (task.kind === "children") {
+			const { node, depth } = task;
+			const { childNodes } = node;
+			const rawText = node.nodeName === "SCRIPT" || node.nodeName === "STYLE";
+			const sequence = [];
+			let previousBlock = false;
+			let first = true;
+			for (let i = 0; i < childNodes.length; i++) {
+				const child = childNodes[i];
+				if (child.nodeName === "#comment") continue;
+				const block = isBlockTag(child);
+				if (!first && (previousBlock || block)) sequence.push({
+					kind: "raw",
+					value: "\n"
+				});
+				if (require_util.isTag(child)) sequence.push({
+					kind: "node",
+					node: child,
+					depth,
+					indented: block
+				});
+				else sequence.push({
+					kind: "raw",
+					value: rawText ? child.nodeValue : escapeText(child.nodeValue)
+				});
+				previousBlock = block;
+				first = false;
+			}
+			for (let i = sequence.length - 1; i >= 0; i--) stack.push(sequence[i]);
+			continue;
+		}
+		const { node, depth, indented } = task;
+		const { attributes, tagName, childNodes } = node;
+		const space = indented && depth ? "  ".repeat(depth) : "";
+		const isSelfClosing = require_util.selfClosingTags.has(tagName);
+		let visibleCount = 0;
+		let hasBlockChild = false;
+		for (let i = 0; i < childNodes.length; i++) {
+			const child = childNodes[i];
+			if (child.nodeName !== "#comment") {
+				visibleCount++;
+				if (isBlockTag(child)) hasBlockChild = true;
+			}
+		}
+		let attrStr = "";
+		for (const [key, val] of attributes) attrStr += ` ${key}="${escapeAttribute(require_util.trim(val))}"`;
+		const sequence = [{
+			kind: "raw",
+			value: `${space}<${tagName}${attrStr}${isSelfClosing ? " /" : ""}>`
+		}];
+		if (visibleCount) {
+			if (hasBlockChild) sequence.push({
+				kind: "raw",
+				value: "\n"
+			});
+			sequence.push({
+				kind: "children",
+				node,
+				depth: depth + 1
+			});
+			if (hasBlockChild) sequence.push({
+				kind: "raw",
+				value: `\n${space}`
+			});
+		}
+		sequence.push({
+			kind: "raw",
+			value: !isSelfClosing ? `</${tagName}>` : ""
+		});
+		for (let i = sequence.length - 1; i >= 0; i--) stack.push(sequence[i]);
 	}
 	return parts.join("");
 };
+/**
+* Generates HTML string for node's children
+* @param node The node whose children to stringify
+* @param depth Current indentation depth
+* @returns innerHTML string
+*/
+const innerHTML = (node, depth = 0) => serialize({
+	kind: "children",
+	node,
+	depth
+});
 /**
 * Generates HTML string for a node including its opening/closing tags
 * @param node The node to stringify
 * @param depth Current indentation depth
 * @returns outerHTML string
 */
-const outerHTML = (node, depth = 0, indented = true) => {
-	const { attributes, tagName, childNodes } = node;
-	const space = indented && depth ? "  ".repeat(depth) : "";
-	const isSelfClosing = require_util.selfClosingTags.has(tagName);
-	let visibleCount = 0;
-	let hasBlockChild = false;
-	for (let i = 0; i < childNodes.length; i++) {
-		const child = childNodes[i];
-		if (child.nodeName !== "#comment") {
-			visibleCount++;
-			if (isBlockTag(child)) hasBlockChild = true;
-		}
-	}
-	let attrStr = "";
-	for (const [key, val] of attributes) attrStr += ` ${key}="${require_util.trim(val)}"`;
-	let output = `${space}<${tagName}${attrStr}${isSelfClosing ? " /" : ""}>`;
-	if (visibleCount) {
-		output += hasBlockChild ? "\n" : "";
-		output += innerHTML(node, depth + 1);
-		output += hasBlockChild ? `\n${space}` : "";
-	}
-	output += !isSelfClosing ? `</${tagName}>` : "";
-	return output;
-};
+const outerHTML = (node, depth = 0, indented = true) => serialize({
+	kind: "node",
+	node,
+	depth,
+	indented
+});
 /**
 * Creates a basic text or comment node.
 * @param nodeName The node name ("#text" or "#comment").
@@ -823,4 +966,4 @@ Object.defineProperty(exports, "selectorCache", {
 	}
 });
 
-//# sourceMappingURL=prototype-Bi50K4PY.cjs.map
+//# sourceMappingURL=prototype-BtPb4mNC.cjs.map

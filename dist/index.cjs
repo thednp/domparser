@@ -1,6 +1,6 @@
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
 const require_util = require("./util-9jOzYhiJ.cjs");
-const require_prototype = require("./prototype-Bi50K4PY.cjs");
+const require_prototype = require("./prototype-BtPb4mNC.cjs");
 const require_parser = require("./parser.cjs");
 const require_dom_parser = require("./dom-parser.cjs");
 // src/index.ts

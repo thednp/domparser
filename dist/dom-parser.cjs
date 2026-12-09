@@ -1,5 +1,5 @@
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
-const require_prototype = require("./prototype-Bi50K4PY.cjs");
+const require_prototype = require("./prototype-BtPb4mNC.cjs");
 const require_util = require("./util-9jOzYhiJ.cjs");
 // src/parts/dom-parser.ts
 /**
@@ -45,7 +45,8 @@ const repairMessage = (repair) => {
 *     "onblur", "onfocus", "formaction", "href", "xlink:href", "action"
 *   ]
 * }
-* const { root: doc, components, tags } = DomParser.parseFromString("<!doctype html><html>This is starting html</html>", config);
+* const { root: doc, components, tags } =
+*   DomParser.parseFromString("<!doctype html><html>This is starting html</html>", config);
 * console.log(doc.documentElement.outerHTML);
 * // > "<html>This is starting html</html>"
 * ```

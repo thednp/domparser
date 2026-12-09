@@ -1,4 +1,4 @@
-import { C as RootNode, l as DomParserOptions, u as DomParserRepair } from "./types-nO1OqY-5.cjs";
+import { C as RootNode, l as DomParserOptions, u as DomParserRepair } from "./types-D6ccmV_T.cjs";
 /**
  * **DomParser**
  *
@@ -24,7 +24,8 @@ import { C as RootNode, l as DomParserOptions, u as DomParserRepair } from "./ty
  *     "onblur", "onfocus", "formaction", "href", "xlink:href", "action"
  *   ]
  * }
- * const { root: doc, components, tags } = DomParser.parseFromString("<!doctype html><html>This is starting html</html>", config);
+ * const { root: doc, components, tags } =
+ *   DomParser.parseFromString("<!doctype html><html>This is starting html</html>", config);
  * console.log(doc.documentElement.outerHTML);
  * // > "<html>This is starting html</html>"
  * ```

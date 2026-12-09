@@ -1,4 +1,4 @@
-import { n as createDocument, r as createElement, t as createBasicNode } from "./prototype-WR0yawRe.js";
+import { n as createDocument, r as createElement, t as createBasicNode } from "./prototype-CBT1LU3g.js";
 import { S as tokenize, b as toLowerCase, d as getTagCase, f as getTagName, l as getAttributes, m as isObj, n as DOM_ERROR, v as selfClosingTags, x as toUpperCase, y as startsWith } from "./util-DB00r95q.js";
 // src/parts/dom-parser.ts
 /**
@@ -44,7 +44,8 @@ const repairMessage = (repair) => {
 *     "onblur", "onfocus", "formaction", "href", "xlink:href", "action"
 *   ]
 * }
-* const { root: doc, components, tags } = DomParser.parseFromString("<!doctype html><html>This is starting html</html>", config);
+* const { root: doc, components, tags } =
+*   DomParser.parseFromString("<!doctype html><html>This is starting html</html>", config);
 * console.log(doc.documentElement.outerHTML);
 * // > "<html>This is starting html</html>"
 * ```

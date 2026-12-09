@@ -1,4 +1,4 @@
-import { A as TextToken, C as RootNode, D as TextLike, E as TagNames, O as TextNode, S as RootLike, T as TagAttr, _ as MaybeChildNodeList, a as CommentLike, b as NodeLikeAttributes, c as DOMNodeAttributes, d as DomParserResult, f as ElementAPI, g as MaybeChildNode, h as MatchFunction, i as ChildNodeList, j as TokenizerOptions, k as TextOrComment, l as DomParserOptions, m as HTMLToken, n as ChildLike, o as CommentNode, p as GetAttributesOptions, r as ChildNode, s as DOMNode, t as ChildElementList, u as DomParserRepair, v as NodeAPI, w as SelectorPart, x as ParseResult, y as NodeLike } from "./types-imuXegM5.js";
+import { A as TextToken, C as RootNode, D as TextLike, E as TagNames, O as TextNode, S as RootLike, T as TagAttr, _ as MaybeChildNodeList, a as CommentLike, b as NodeLikeAttributes, c as DOMNodeAttributes, d as DomParserResult, f as ElementAPI, g as MaybeChildNode, h as MatchFunction, i as ChildNodeList, j as TokenizerOptions, k as TextOrComment, l as DomParserOptions, m as HTMLToken, n as ChildLike, o as CommentNode, p as GetAttributesOptions, r as ChildNode, s as DOMNode, t as ChildElementList, u as DomParserRepair, v as NodeAPI, w as SelectorPart, x as ParseResult, y as NodeLike } from "./types-CJUUB6Tv.js";
 import { createBasicNode, createDocument, createElement, createNode } from "./dom.js";
 import { Parser } from "./parser.js";
 import { DomParser } from "./dom-parser.js";
@@ -149,26 +149,18 @@ export declare const getTagName: (token: string, stopAtSlash?: boolean) => strin
  * @returns An array of `HTMLToken` objects.
  */
 export declare const tokenize: (html: string, options?: TokenizerOptions) => HTMLToken[];
-/**
- * Create a selector cache to help improve `match` based queries
- * (matches, querySelector, querySelectorAll).
- */
-declare class SelectorCacheMap extends Map<string, MatchFunction> {
-  private hits;
-  private misses;
-  constructor();
-  hit(): void;
-  miss(): void;
-  getMatchFunction(selector: string, maxSize?: number): MatchFunction;
-  clear(): void;
-  getStats(): {
+export declare const selectorCache: Map<string, MatchFunction> & {
+  hit: () => void;
+  miss: () => void;
+  getMatchFunction: (selector: string, maxSize?: number) => MatchFunction;
+  clear: () => void;
+  getStats: () => {
     size: number;
     hits: number;
     misses: number;
     hitRate: number;
   };
-}
-export declare const selectorCache: SelectorCacheMap;
+};
 /**
  * Checks if a node matches one or mode CSS selectors.
  * @param node The `DOMNode` object to test against the selector.
