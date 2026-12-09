@@ -72,7 +72,8 @@ const repairMessage = (repair: DomParserRepair): string => {
  *     "onblur", "onfocus", "formaction", "href", "xlink:href", "action"
  *   ]
  * }
- * const { root: doc, components, tags } = DomParser.parseFromString("<!doctype html><html>This is starting html</html>", config);
+ * const { root: doc, components, tags } =
+ *   DomParser.parseFromString("<!doctype html><html>This is starting html</html>", config);
  * console.log(doc.documentElement.outerHTML);
  * // > "<html>This is starting html</html>"
  * ```

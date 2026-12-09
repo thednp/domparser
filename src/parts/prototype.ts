@@ -115,15 +115,20 @@ const isPreformatted = (node: ChildNode): boolean => {
 };
 
 /**
- * Recursively collects all DOMNode descendants into the output array.
+ * Collects all DOMNode descendants into the output array in document order.
+ * The walk is iterative, the depth of the tree cannot overflow the stack.
  * @param node The node to collect from
  * @param output Accumulator array
  */
 const collectSubtree = (node: DOMNode, output: DOMNode[]) => {
+  const stack: DOMNode[] = [];
   const { children } = node;
-  for (let i = 0; i < children.length; i++) {
-    output.push(children[i]);
-    collectSubtree(children[i], output);
+  for (let i = children.length - 1; i >= 0; i--) stack.push(children[i]);
+  while (stack.length) {
+    const current = stack.pop() as DOMNode;
+    output.push(current);
+    const currentChildren = current.children;
+    for (let i = currentChildren.length - 1; i >= 0; i--) stack.push(currentChildren[i]);
   }
 };
 
@@ -137,7 +142,7 @@ const ATTRS = Symbol("attributes");
 
 const parentNodeDescriptor: PropertyDescriptor = {
   enumerable: false,
-  configurable: true,
+  configurable: false,
   get(this: ChildNode) {
     return (this as unknown as Record<symbol, unknown>)[PARENT];
   },
@@ -145,7 +150,7 @@ const parentNodeDescriptor: PropertyDescriptor = {
 
 const ownerDocumentDescriptor: PropertyDescriptor = {
   enumerable: false,
-  configurable: true,
+  configurable: false,
   get(this: ChildNode) {
     return (this as unknown as Record<symbol, unknown>)[OWNER];
   },
@@ -153,7 +158,7 @@ const ownerDocumentDescriptor: PropertyDescriptor = {
 
 const textContentDescriptor: PropertyDescriptor = {
   enumerable: false,
-  configurable: true,
+  configurable: false,
   get(this: ChildNode) {
     return textContent(this);
   },
@@ -169,7 +174,7 @@ const textContentDescriptor: PropertyDescriptor = {
 
 const idDescriptor: PropertyDescriptor = {
   enumerable: true,
-  configurable: true,
+  configurable: false,
   get(this: DOMNode) {
     return this.attributes.get("id") ?? "";
   },
@@ -177,7 +182,7 @@ const idDescriptor: PropertyDescriptor = {
 
 const classNameDescriptor: PropertyDescriptor = {
   enumerable: true,
-  configurable: true,
+  configurable: false,
   get(this: DOMNode) {
     return this.attributes.get("class") ?? "";
   },
@@ -185,7 +190,7 @@ const classNameDescriptor: PropertyDescriptor = {
 
 const tagNameDescriptor: PropertyDescriptor = {
   enumerable: true,
-  configurable: true,
+  configurable: false,
   get(this: DOMNode) {
     return (this as unknown as Record<symbol, unknown>)[TAG_NAME] as string;
   },
@@ -193,7 +198,7 @@ const tagNameDescriptor: PropertyDescriptor = {
 
 const attributesDescriptor: PropertyDescriptor = {
   enumerable: true,
-  configurable: true,
+  configurable: false,
   get(this: DOMNode) {
     return (this as unknown as Record<symbol, unknown>)[ATTRS] as Map<string, string>;
   },
@@ -201,7 +206,7 @@ const attributesDescriptor: PropertyDescriptor = {
 
 const innerHTMLDescriptor: PropertyDescriptor = {
   enumerable: false,
-  configurable: true,
+  configurable: false,
   get(this: DOMNode) {
     return innerHTML(this);
   },
@@ -209,7 +214,7 @@ const innerHTMLDescriptor: PropertyDescriptor = {
 
 const innerTextDescriptor: PropertyDescriptor = {
   enumerable: false,
-  configurable: true,
+  configurable: false,
   get(this: DOMNode) {
     return innerText(this, isPreformatted(this));
   },
@@ -217,7 +222,7 @@ const innerTextDescriptor: PropertyDescriptor = {
 
 const preformattedDescriptor: PropertyDescriptor = {
   enumerable: false,
-  configurable: true,
+  configurable: false,
   get(this: ChildNode) {
     return isPreformatted(this);
   },
@@ -225,7 +230,7 @@ const preformattedDescriptor: PropertyDescriptor = {
 
 const outerHTMLDescriptor: PropertyDescriptor = {
   enumerable: false,
-  configurable: true,
+  configurable: false,
   get(this: DOMNode) {
     return outerHTML(this);
   },
@@ -513,7 +518,7 @@ Object.defineProperties(textProto, {
 
 const documentElementDescriptor: PropertyDescriptor = {
   enumerable: true,
-  configurable: true,
+  configurable: false,
   get(this: RootNode) {
     return this.children.find((n) => n.nodeName === "HTML");
   },
@@ -521,7 +526,7 @@ const documentElementDescriptor: PropertyDescriptor = {
 
 const headDescriptor: PropertyDescriptor = {
   enumerable: true,
-  configurable: true,
+  configurable: false,
   get(this: RootNode) {
     const doc = this.children.find((n) => n.nodeName === "HTML");
     return doc?.children.find((n) => n.nodeName === "HEAD");
@@ -530,7 +535,7 @@ const headDescriptor: PropertyDescriptor = {
 
 const bodyDescriptor: PropertyDescriptor = {
   enumerable: true,
-  configurable: true,
+  configurable: false,
   get(this: RootNode) {
     const doc = this.children.find((n) => n.nodeName === "HTML");
     return doc?.children.find((n) => n.nodeName === "BODY");
@@ -557,39 +562,56 @@ const deregisterSubtree = (child: ChildNode, ownerDocument?: RootNode) => {
 /**
  * Generates text string from node's children textContent.
  * The comment nodes are not part of the text content, the same way the
- * native DOM API does it.
+ * native DOM API does it. The walk is iterative, the depth of the tree
+ * cannot overflow the stack.
  * @param node The node whose children to stringify
  * @returns textContent string
  */
+type TextTask = { kind: "node"; node: ChildNode } | { kind: "raw"; value: string };
+
 const textContent = (node: ChildNode): string => {
-  if (!isTag(node)) return node.nodeValue;
-  const { childNodes, nodeName } = node;
-  if (nodeName === "BR") return "\n";
-  if (!childNodes.length) return "";
+  const parts: string[] = [];
+  const stack: TextTask[] = [{ kind: "node", node }];
 
-  let output = "";
-  let previousBlock = false;
-  let first = true;
+  while (stack.length) {
+    const task = stack.pop() as TextTask;
+    if (task.kind === "raw") {
+      parts.push(task.value);
+      continue;
+    }
+    const current = task.node;
+    if (!isTag(current)) {
+      parts.push(current.nodeValue);
+      continue;
+    }
+    if (current.nodeName === "BR") {
+      parts.push("\n");
+      continue;
+    }
+    const { childNodes } = current;
+    if (!childNodes.length) continue;
 
-  for (let i = 0; i < childNodes.length; i++) {
-    const child = childNodes[i];
-    if (child.nodeName === "#comment") continue;
-    const block = isBlockTag(child);
-    // only a block level child breaks the text flow, inline children keep the text together
-    if (!first && (previousBlock || block)) output += "\n";
-    output += isTag(child) ? textContent(child) : child.nodeValue;
-    previousBlock = block;
-    first = false;
+    // build the child sequence in order, then push it reversed: a line break
+    // is only added around block level children, inline children keep the
+    // text together
+    const sequence: TextTask[] = [];
+    let previousBlock = false;
+    let first = true;
+    for (let i = 0; i < childNodes.length; i++) {
+      const child = childNodes[i];
+      if (child.nodeName === "#comment") continue;
+      const block = isBlockTag(child);
+      if (!first && (previousBlock || block)) sequence.push({ kind: "raw", value: "\n" });
+      sequence.push({ kind: "node", node: child });
+      previousBlock = block;
+      first = false;
+    }
+    for (let i = sequence.length - 1; i >= 0; i--) stack.push(sequence[i]);
   }
-  return output;
+
+  return parts.join("");
 };
 
-/**
- * Generates HTML string for node's children
- * @param node The node whose children to stringify
- * @param depth Current indentation depth
- * @returns innerHTML string
- */
 /**
  * Collapses whitespace runs into a single space.
  * @param text The text to collapse.
@@ -608,70 +630,193 @@ const trimLineEnd = (text: string): string => text.replace(/[^\S\n]+$/, "");
  * Generates the rendered text of a node, the way a browser renders it:
  * block level elements break the text flow, inline elements do not,
  * whitespace runs collapse into a single space and the text of `pre`
- * elements and their descendants is kept as it is.
+ * elements and their descendants is kept as it is. The walk is iterative,
+ * the depth of the tree cannot overflow the stack.
  * @param node The node to stringify
  * @param preserve Whether the whitespace of the node is meaningful
  * @returns innerText string
  */
+type InnerTextTask =
+  | { kind: "node"; node: DOMNode; preserve: boolean }
+  | { kind: "text"; value: string; keep: boolean }
+  | { kind: "sep" }
+  | { kind: "trim" };
+
 const innerText = (node: DOMNode, preserve: boolean): string => {
-  const { childNodes, nodeName } = node;
-  if (nodeName === "SCRIPT" || nodeName === "STYLE") return "";
-  if (nodeName === "BR") return "\n";
-  if (!childNodes.length) return "";
-
-  const keep = preserve || nodeName === "PRE" || nodeName === "TEXTAREA";
+  const rootKeep = preserve || node.nodeName === "PRE" || node.nodeName === "TEXTAREA";
   let output = "";
-  let previousBlock = false;
-  let first = true;
+  const stack: InnerTextTask[] = [{ kind: "node", node, preserve }];
 
-  for (let i = 0; i < childNodes.length; i++) {
-    const child = childNodes[i];
-    if (child.nodeName === "#comment") continue;
+  while (stack.length) {
+    const task = stack.pop() as InnerTextTask;
 
-    // script and style are not rendered, they neither break the text flow nor add text
-    if (isTag(child) && (child.nodeName === "SCRIPT" || child.nodeName === "STYLE")) continue;
-
-    const block = isBlockTag(child);
-    if (!keep && !first && (previousBlock || block)) {
+    if (task.kind === "sep") {
       output = trimLineEnd(output);
       if (output && !output.endsWith("\n")) output += "\n";
+      continue;
+    }
+    if (task.kind === "trim") {
+      output = trimLineEnd(output);
+      continue;
+    }
+    if (task.kind === "text") {
+      const text = task.keep ? task.value : collapseWhitespace(task.value);
+      output += !task.keep && (!output || output.endsWith("\n")) ? text.replace(/^\s+/, "") : text;
+      continue;
     }
 
-    if (!isTag(child)) {
-      const text = keep ? child.nodeValue : collapseWhitespace(child.nodeValue);
-      output += !keep && (!output || output.endsWith("\n")) ? text.replace(/^\s+/, "") : text;
-    } else {
-      output += innerText(child, keep);
+    const current = task.node;
+    const { childNodes, nodeName } = current;
+    if (nodeName === "SCRIPT" || nodeName === "STYLE") continue;
+    if (nodeName === "BR") {
+      output += "\n";
+      continue;
     }
+    if (!childNodes.length) continue;
 
-    previousBlock = block;
-    first = false;
+    const keep = task.preserve || nodeName === "PRE" || nodeName === "TEXTAREA";
+    const sequence: InnerTextTask[] = [];
+    let previousBlock = false;
+    let first = true;
+
+    for (let i = 0; i < childNodes.length; i++) {
+      const child = childNodes[i];
+      if (child.nodeName === "#comment") continue;
+
+      // script and style are not rendered, they neither break the text flow nor add text
+      if (isTag(child) && (child.nodeName === "SCRIPT" || child.nodeName === "STYLE")) continue;
+
+      const block = isBlockTag(child);
+      if (!keep && !first && (previousBlock || block)) sequence.push({ kind: "sep" });
+
+      if (!isTag(child)) {
+        sequence.push({ kind: "text", value: child.nodeValue, keep });
+      } else {
+        sequence.push({ kind: "node", node: child, preserve: keep });
+      }
+
+      previousBlock = block;
+      first = false;
+    }
+    if (!keep) sequence.push({ kind: "trim" });
+    for (let i = sequence.length - 1; i >= 0; i--) stack.push(sequence[i]);
   }
 
-  return keep ? output : trimLineEnd(output);
+  return rootKeep ? output : trimLineEnd(output);
 };
 
-const innerHTML = (node: DOMNode, depth = 0): string => {
-  const { childNodes } = node;
+/**
+ * Escapes the quote of an attribute value, so a value can never break out of
+ * the attribute when the node is serialized. The other characters are kept
+ * as they are, the parser does not decode entities and the serialized output
+ * passes them through.
+ * @param value The attribute value.
+ * @returns The escaped value.
+ */
+const escapeAttribute = (value: string): string =>
+  value.includes('"') ? value.replace(/"/g, "&quot;") : value;
+
+/**
+ * Escapes the "<" of a text node, so a text node can never be re-parsed as a
+ * tag when the node is serialized. The content of script and style elements
+ * is raw text and is not escaped.
+ * @param value The text content.
+ * @returns The escaped text.
+ */
+const escapeText = (value: string): string =>
+  value.includes("<") ? value.replace(/</g, "&lt;") : value;
+
+type SerializeTask =
+  | { kind: "node"; node: DOMNode; depth: number; indented: boolean }
+  | { kind: "children"; node: DOMNode; depth: number }
+  | { kind: "raw"; value: string };
+
+const serialize = (initial: SerializeTask): string => {
   const parts: string[] = [];
-  let previousBlock = false;
-  let first = true;
+  const stack: SerializeTask[] = [initial];
 
-  for (let i = 0; i < childNodes.length; i++) {
-    const child = childNodes[i];
-    if (child.nodeName === "#comment") continue;
+  while (stack.length) {
+    const task = stack.pop() as SerializeTask;
 
-    const block = isBlockTag(child);
-    // a line break is only added around block level children,
-    // inline children are serialized without any whitespace between them
-    if (!first && (previousBlock || block)) parts.push("\n");
-    parts.push(isTag(child) ? outerHTML(child, depth, block) : child.nodeValue);
-    previousBlock = block;
-    first = false;
+    if (task.kind === "raw") {
+      parts.push(task.value);
+      continue;
+    }
+
+    if (task.kind === "children") {
+      const { node, depth } = task;
+      const { childNodes } = node;
+      const rawText = node.nodeName === "SCRIPT" || node.nodeName === "STYLE";
+      const sequence: SerializeTask[] = [];
+      let previousBlock = false;
+      let first = true;
+
+      for (let i = 0; i < childNodes.length; i++) {
+        const child = childNodes[i];
+        if (child.nodeName === "#comment") continue;
+
+        const block = isBlockTag(child);
+        // a line break is only added around block level children,
+        // inline children are serialized without any whitespace between them
+        if (!first && (previousBlock || block)) sequence.push({ kind: "raw", value: "\n" });
+        if (isTag(child)) {
+          sequence.push({ kind: "node", node: child, depth, indented: block });
+        } else {
+          sequence.push({
+            kind: "raw",
+            value: rawText ? child.nodeValue : escapeText(child.nodeValue),
+          });
+        }
+        previousBlock = block;
+        first = false;
+      }
+      for (let i = sequence.length - 1; i >= 0; i--) stack.push(sequence[i]);
+      continue;
+    }
+
+    const { node, depth, indented } = task;
+    const { attributes, tagName, childNodes } = node;
+    const space = indented && depth ? "  ".repeat(depth) : "";
+    const isSelfClosing = selfClosingTags.has(tagName);
+
+    let visibleCount = 0;
+    let hasBlockChild = false;
+    for (let i = 0; i < childNodes.length; i++) {
+      const child = childNodes[i];
+      if (child.nodeName !== "#comment") {
+        visibleCount++;
+        if (isBlockTag(child)) hasBlockChild = true;
+      }
+    }
+
+    let attrStr = "";
+    for (const [key, val] of attributes) {
+      attrStr += ` ${key}="${escapeAttribute(trim(val))}"`;
+    }
+
+    const sequence: SerializeTask[] = [
+      { kind: "raw", value: `${space}<${tagName}${attrStr}${isSelfClosing ? " /" : ""}>` },
+    ];
+    if (visibleCount) {
+      if (hasBlockChild) sequence.push({ kind: "raw", value: "\n" });
+      sequence.push({ kind: "children", node, depth: depth + 1 });
+      if (hasBlockChild) sequence.push({ kind: "raw", value: `\n${space}` });
+    }
+    sequence.push({ kind: "raw", value: !isSelfClosing ? `</${tagName}>` : "" });
+    for (let i = sequence.length - 1; i >= 0; i--) stack.push(sequence[i]);
   }
 
   return parts.join("");
 };
+
+/**
+ * Generates HTML string for node's children
+ * @param node The node whose children to stringify
+ * @param depth Current indentation depth
+ * @returns innerHTML string
+ */
+const innerHTML = (node: DOMNode, depth = 0): string =>
+  serialize({ kind: "children", node, depth });
 
 /**
  * Generates HTML string for a node including its opening/closing tags
@@ -679,36 +824,8 @@ const innerHTML = (node: DOMNode, depth = 0): string => {
  * @param depth Current indentation depth
  * @returns outerHTML string
  */
-const outerHTML = (node: DOMNode, depth = 0, indented = true): string => {
-  const { attributes, tagName, childNodes } = node;
-  const space = indented && depth ? "  ".repeat(depth) : "";
-  const isSelfClosing = selfClosingTags.has(tagName);
-
-  let visibleCount = 0;
-  let hasBlockChild = false;
-  for (let i = 0; i < childNodes.length; i++) {
-    const child = childNodes[i];
-    if (child.nodeName !== "#comment") {
-      visibleCount++;
-      if (isBlockTag(child)) hasBlockChild = true;
-    }
-  }
-
-  let attrStr = "";
-  for (const [key, val] of attributes) {
-    attrStr += ` ${key}="${trim(val)}"`;
-  }
-
-  let output = `${space}<${tagName}${attrStr}${isSelfClosing ? " /" : ""}>`;
-  if (visibleCount) {
-    output += hasBlockChild ? "\n" : "";
-    output += innerHTML(node, depth + 1);
-    output += hasBlockChild ? `\n${space}` : "";
-  }
-  output += !isSelfClosing ? `</${tagName}>` : "";
-
-  return output;
-};
+const outerHTML = (node: DOMNode, depth = 0, indented = true): string =>
+  serialize({ kind: "node", node, depth, indented });
 
 /**
  * Creates a basic text or comment node.

@@ -1,4 +1,5 @@
 import {
+  ATTR_REGEX,
   DOMNode,
   getAttributes,
   getTagCase,
@@ -358,6 +359,87 @@ describe(`Test DOMParser`, () => {
       misses: 0,
       size: 0,
     });
+  });
+
+  test(`Test serializer escaping`, () => {
+    // a quote inside an attribute value cannot break out of the attribute
+    const quoted = DomParser().parseFromString(`<div title='say "hi"'>x</div>`).root;
+    expect(quoted.querySelector("div")?.outerHTML).toEqual(
+      `<div title="say &quot;hi&quot;">x</div>`,
+    );
+
+    const doc = DomParser().parseFromString("<div>x</div>").root;
+    const div = doc.querySelector("div") as DOMNode;
+    div.setAttribute("title", `"><script>alert(1)</script>`);
+    expect(div.outerHTML).toEqual(`<div title="&quot;><script>alert(1)</script>">x</div>`);
+
+    // a "<" inside a text node cannot be re-parsed as a tag
+    div.textContent = "a < b";
+    expect(div.innerHTML).toEqual("a &lt; b");
+    expect(div.outerHTML).toEqual(`<div title="&quot;><script>alert(1)</script>">a &lt; b</div>`);
+
+    // the content of a script element is raw text and is not escaped
+    const scriptDoc = DomParser().parseFromString("<script>if (a<b) {}</script>").root;
+    expect(scriptDoc.querySelector("script")?.innerHTML).toEqual("if (a<b) {}");
+  });
+
+  test(`Test deep nesting`, () => {
+    // the serializer, the text walkers and the registry sync are iterative,
+    // a depth that overflows the call stack of a recursive walk is fine
+    const depth = 20000;
+    const html = "<div>".repeat(depth) + "x" + "</div>".repeat(depth);
+    const root = DomParser().parseFromString(html).root;
+    expect(root.querySelectorAll("div").length).toEqual(depth);
+    const div = root.querySelector("div") as DOMNode;
+    expect(div.textContent).toEqual("x");
+    expect(div.innerText).toEqual("x");
+    div.remove();
+    expect(root.all.length).toEqual(0);
+
+    const spanHtml = "<span>".repeat(depth) + "y" + "</span>".repeat(depth);
+    const spanRoot = DomParser().parseFromString(spanHtml).root;
+    const span = spanRoot.querySelector("span") as DOMNode;
+    expect(span.innerHTML).toContain("y");
+    expect(span.outerHTML.startsWith("<span>")).toBe(true);
+    expect(span.outerHTML.endsWith("</span>")).toBe(true);
+  });
+
+  test(`Test universal and attribute operator selectors`, () => {
+    const { root } = DomParser().parseFromString(
+      `<div id="main-nav" class="nav-bar primary" lang="en-US" data-tags="alpha beta"><p>x</p><span>y</span></div>`,
+    );
+    expect(root.querySelectorAll("*").length).toEqual(3);
+    expect(root.querySelectorAll("*.nav-bar").length).toEqual(1);
+    expect(root.querySelectorAll("div#main-nav.nav-bar").length).toEqual(1);
+    expect(root.querySelectorAll("span#main-nav").length).toEqual(0);
+    expect(root.querySelector("p")?.matches("*")).toBe(true);
+    expect(root.querySelectorAll("[id=main-nav]").length).toEqual(1);
+    expect(root.querySelectorAll("[class*=nav]").length).toEqual(1);
+    expect(root.querySelectorAll("[class*=missing]").length).toEqual(0);
+    expect(root.querySelectorAll("[id^=main]").length).toEqual(1);
+    expect(root.querySelectorAll("[id$=nav]").length).toEqual(1);
+    expect(root.querySelectorAll("[data-tags~=beta]").length).toEqual(1);
+    expect(root.querySelectorAll("[data-tags~=gamma]").length).toEqual(0);
+    expect(root.querySelectorAll("[lang|=en]").length).toEqual(1);
+    expect(root.querySelectorAll("[lang|=en-US]").length).toEqual(1);
+    expect(root.querySelectorAll("[lang|=fr]").length).toEqual(0);
+    expect(root.querySelectorAll("[class]").length).toEqual(1);
+    expect(root.querySelectorAll("[missing*=x]").length).toEqual(0);
+  });
+
+  test(`Test node accessors are not configurable`, () => {
+    const div = DomParser().parseFromString("<div>x</div>").root.querySelector("div") as DOMNode;
+    expect(Object.getOwnPropertyDescriptor(div, "tagName")?.configurable).toBe(false);
+    expect(() => {
+      delete (div as { tagName?: string }).tagName;
+    }).toThrow(TypeError);
+    expect(div.tagName).toEqual("div");
+  });
+
+  test(`Test ATTR_REGEX`, () => {
+    // the regex captures the tag name first, then every attribute name
+    const names = [...`div id="a" class="b" hidden`.matchAll(ATTR_REGEX)].map((m) => m[1]);
+    expect(names).toEqual(["div", "id", "class", "hidden"]);
   });
 
   test(`Test Parser with HTML Markup`, () => {
