@@ -31,8 +31,9 @@ bench/
   fixtures/
     *.html                  — parse/query/serialize/memory fixtures
     v0.1-latest/            — vendored v0.1.x release for comparison
+    v0.2.1/                 — vendored v0.2.1 release for comparison (excluded from fmt in vite.config.ts)
   *.bench.ts        — parse / query / serialize / memory benchmarks
-  tokenize-compare  — tokenizer output diff vs v0.1.x
+  tokenize-compare  — tokenizer output diff vs v0.1.x and v0.2.1
 ```
 
 ## Build & Test Commands
@@ -136,7 +137,7 @@ Key devDependencies:
 4. **Script/style content** — Tokenized as raw text up to 128KB limit. Content beyond limit is silently skipped. The raw text ends at the matching closing tag, the quotes inside the content have no meaning. The name of the closing tag must end at a delimiter, `</scriptx>` does not close a script.
 5. **Attribute quotes** — The value of an attribute is quoted only when the quote follows the equals sign. A `>` inside a quoted value does not end the tag, an unterminated quoted value drops the tag.
 6. **Whitespace** — The tokenizer drops the whitespace only text nodes and trims the text nodes, use `preserveWhitespace` to keep them.
-7. **Serializer** — The serializer never fabricates whitespace, the output of a document is not the source markup anymore, it is the tree.
+7. **Serializer** — The serializer never fabricates whitespace, the output of a document is not the source markup anymore, it is the tree. Attribute quotes and the `<` of text nodes are escaped on serialize (`&quot;`, `&lt;`), the content of `script`/`style` stays raw. The parser is not a sanitizer.
 
 ## Publish Check
 

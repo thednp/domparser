@@ -19,15 +19,17 @@ Unlike alternatives such as [jsdom](https://github.com/jsdom/jsdom) or [cheerio]
 ```
 HTML Parsing Performance (1000 runs average) (HTML 2132 characters)
 
-Parser            █ 0.023ms
+Parser            █ 0.021ms
 DomParser         █ 0.049ms
-Parser (0.1.x)    █ 0.085ms
-DomParser (0.1.x) ████ 0.406ms
-jsdom             ██████████████████████████████████████████████████ 5.22ms
+Parser (0.2.1)    █ 0.063ms
+Parser (0.1.x)    █ 0.086ms
+DomParser (0.2.1) ████ 0.363ms
+DomParser (0.1.x) ████ 0.371ms
+jsdom             ██████████████████████████████████████████████████ 5.07ms
 
-0ms                      2.61ms                   5.22ms
+0ms                      2.53ms                   5.07ms
 
-Generated on 2026-12-09 21:43:24 UTC
+Generated on 2026-12-09 22:41:33 UTC
 ```
 
 <!-- jsdom-benchmark:parse:end -->
@@ -39,13 +41,14 @@ Generated on 2026-12-09 21:43:24 UTC
 ```
 Query Performance (1000 runs average, per querySelectorAll call of 13 paragraphs)
 
-DomParser         ███████ 2.27µs
-jsdom             ████████████████████████████████ 10.9µs
-DomParser (0.1.x) ██████████████████████████████████████████████████ 17.2µs
+DomParser         ██████████ 2.25µs
+DomParser (0.2.1) ████████████ 2.62µs
+DomParser (0.1.x) ████████████████████████████████ 6.97µs
+jsdom             ██████████████████████████████████████████████████ 11.0µs
 
-0µs                      8.60µs                   17.2µs
+0µs                      5.51µs                   11.0µs
 
-Generated on 2026-12-09 21:43:24 UTC
+Generated on 2026-12-09 22:41:33 UTC
 ```
 
 <!-- jsdom-benchmark:query:end -->
@@ -410,7 +413,7 @@ console.log(svg.closest("#my-body"));
 // returns the `body` object
 ```
 
-> ℹ️ **Note** - direct-child selectors and other pseudo-selectors are not supported.
+> ℹ️ **Note** - tag, class, id, universal (`*`) and attribute selectors (`[attr]`, `[attr=value]`, `[attr*=value]`, `[attr^=value]`, `[attr$=value]`, `[attr~=value]`, `[attr|=value]`) are supported, including compounds such as `div.card`. Combinators (descendant, `>`, `+`, `~`) and pseudo selectors (`:nth-child`, etc.) are not supported and are ignored.
 
 </details>
 
@@ -558,6 +561,7 @@ The same option is available for the tokenizer: `tokenize(html, { preserveWhites
 
 - Methods like `createElement`, `getElementById`, etc., are designed to be called on the root node instance (`doc.createElement(...)`) and rely on `this` being bound to the root node object. Destructuring (e.g., `const { createElement } = DomParser.parseFromString()`) will detach these methods from their intended `this` context and cause errors; a workaround would be `createElement.call(yourRootNode, ...arguments)` but that would be detrimental to the readability of the code.
 - If you call `DomParser` with an invalid HTML parameter or invalid parser options, it will throw a specific error.
+- The serializer escapes the quote of an attribute value and the `<` of a text node, so serialized markup cannot break out of an attribute or be re-parsed as a tag. The other characters are passed through as they are, because the parser does not decode entities. The parser is **not** an HTML sanitizer: `filterTags`/`filterAttrs` only remove the configured names, URL schemes such as `javascript:` are not filtered and untrusted values that you set through the API (`setAttribute`, text nodes) are your responsibility to encode before serving the serialized output.
 
 Examples:
 

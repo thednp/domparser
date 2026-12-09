@@ -38,7 +38,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - **Node shape note** — Own enumerable data properties (`nodeName`, `tagName`, `attributes`, `childNodes`, `children`, `id`, `className`, etc.) and JSON output are unchanged. Methods and lifecycle accessors are now inherited, so `Object.keys()` no longer lists method names.
 - **Bundle size** — The minified and gzipped size of the entry points grew with the feature set and the tokenizer fixes: `Parser` ~1.5kB → ~2.1kB, `DomParser` ~4.1kB → ~6.1kB, `DOM` ~2.6kB → ~3.7kB. The growth is the spec accurate tokenizer (raw text elements, quoted attribute values, the whitespace and tag character tables), the index based attribute scanner that replaced the regular expression and the new DOM API features.
 
-Performance on the benchmark fixtures vs `v0.1.9`: `Parser` ~2.6–3.8× faster, `DomParser` ~4.6–6.3× faster, queries ~9.8–15.5× faster, serialization ~1.9–2.5× faster, and retained heap ~7–8× lower.
+Performance on the benchmark fixtures vs `v0.1.9`: `Parser` ~2.6–3.9× faster, `DomParser` ~4.4–6.3× faster, queries ~8.9–15.8× faster, serialization ~1.5–2.1× faster, and retained heap ~7–8× lower. Against the previous stable release `v0.2.1` (see `bench/README.md` for the three-way tables): `Parser` ~2.2–3.0× faster, `DomParser` ~3.8–6.4× faster, queries ~2.2–7.9× faster and retained heap ~7–8× lower.
 
 ### Fixed
 
@@ -54,6 +54,10 @@ Performance on the benchmark fixtures vs `v0.1.9`: `Parser` ~2.6–3.8× faster,
 - **Closing tags with attributes** — The attributes of a closing tag are ignored, `</div class="y">` closes the `<div>` element, the same way a browser does it. The strict mode does not throw for it anymore.
 - **Chunk boundaries** — The raw text closing tag of a `<script>` or a `<style>` element can end after the current chunk, the source that was consumed with it is no longer read again. The output of the tokenizer does not depend on the `chunkSize` option anymore.
 - **Text runs without a tag** — A source that holds no more tags is scanned once, the tokenizer does not search the rest of the source for every chunk anymore.
+- **Compound selectors** — `div.card`, `p.text` and `div#id` selectors never matched anything, the selector parser glued a compound selector into a single tag name. Every part of a compound selector is parsed separately now. The universal selector `*` matches every element and the attribute operators `*=`, `^=`, `$=`, `~=` and `|=` are supported.
+- **Serializer escaping** — A quote inside an attribute value is serialized as `&quot;` and a `<` inside a text node as `&lt;`, so serialized markup cannot break out of an attribute or be re-parsed as a tag. The content of `script` and `style` elements stays raw text.
+- **Deep documents** — The serializer (`innerHTML`, `outerHTML`, `textContent`, `innerText`) and the subtree collection of the registry walk the tree iteratively now. Documents nested tens of thousands of levels deep no longer overflow the call stack when they are serialized or queried.
+- **Node accessors** — The node accessors (`tagName`, `attributes`, `id`, `className`, `innerHTML`, `outerHTML`, `textContent`, `innerText`) are not configurable anymore, they cannot be deleted from a node.
 
 ## [0.2.1] - 2026-12-06
 
