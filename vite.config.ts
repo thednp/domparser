@@ -10,6 +10,7 @@ export default defineConfig({
       "coverage/**",
       "experiments/**",
       "bench/fixtures/v0.1-latest/**",
+      "bench/fixtures/v0.2.1/**",
       "bench/fixtures/**/*.html",
       "**/node_modules/**",
     ],

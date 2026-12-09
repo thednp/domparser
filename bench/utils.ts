@@ -12,8 +12,10 @@ export interface BenchResult {
 export interface CompareResult {
   fixture: string;
   v01: BenchResult;
-  v02: BenchResult;
+  v021: BenchResult;
+  current: BenchResult;
   speedup: number;
+  speedup021: number;
 }
 
 const FIXTURES_DIR = join(import.meta.dirname, "fixtures");
@@ -31,9 +33,14 @@ export function loadV01Parser() {
   return { Parser: v01.Parser, DomParser: v01.DomParser };
 }
 
-export function loadV02Parser() {
-  const v02 = require("../dist/index.cjs");
-  return { Parser: v02.Parser, DomParser: v02.DomParser };
+export function loadV021Parser() {
+  const v021 = require("./fixtures/v0.2.1/dist/index.cjs");
+  return { Parser: v021.Parser, DomParser: v021.DomParser };
+}
+
+export function loadCurrentParser() {
+  const current = require("../dist/index.cjs");
+  return { Parser: current.Parser, DomParser: current.DomParser };
 }
 
 export function benchParse(
@@ -132,19 +139,25 @@ export function formatOps(ops: number): string {
 
 export function printCompare(results: CompareResult[]) {
   console.log("\n" + "=".repeat(80));
-  console.log(`BENCHMARK COMPARISON: v0.1.9 vs v${CURRENT_VERSION}`);
+  console.log(`BENCHMARK COMPARISON: v0.1.9 vs v0.2.1 vs v${CURRENT_VERSION}`);
   console.log("=".repeat(80));
 
   for (const r of results) {
-    const speedup = r.v02.ms > 0 ? r.v01.ms / r.v02.ms : 0;
+    const speedup = r.current.ms > 0 ? r.v01.ms / r.current.ms : 0;
+    const speedup021 = r.current.ms > 0 ? r.v021.ms / r.current.ms : 0;
     const arrow = speedup > 1 ? "▲" : speedup < 1 ? "▼" : "=";
-    const deltaPct = (speedup - 1) * 100;
-    const pct = deltaPct.toFixed(1);
+    const arrow021 = speedup021 > 1 ? "▲" : speedup021 < 1 ? "▼" : "=";
+    const pct = ((speedup - 1) * 100).toFixed(1);
+    const pct021 = ((speedup021 - 1) * 100).toFixed(1);
 
     console.log(`\n${r.fixture}`);
     console.log(`  ${r.v01.name}: ${formatMs(r.v01.ms)} (${formatOps(r.v01.ops)} ops)`);
-    console.log(`  ${r.v02.name}: ${formatMs(r.v02.ms)} (${formatOps(r.v02.ops)} ops)`);
-    console.log(`  ${arrow} ${speedup.toFixed(2)}x (${deltaPct > 0 ? "+" : ""}${pct}%)`);
+    console.log(`  ${r.v021.name}: ${formatMs(r.v021.ms)} (${formatOps(r.v021.ops)} ops)`);
+    console.log(`  ${r.current.name}: ${formatMs(r.current.ms)} (${formatOps(r.current.ops)} ops)`);
+    console.log(`  ${arrow} vs v0.1.9: ${speedup.toFixed(2)}x (${speedup > 1 ? "+" : ""}${pct}%)`);
+    console.log(
+      `  ${arrow021} vs v0.2.1: ${speedup021.toFixed(2)}x (${speedup021 > 1 ? "+" : ""}${pct021}%)`,
+    );
   }
 
   console.log("\n" + "=".repeat(80));

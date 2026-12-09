@@ -1,7 +1,7 @@
 // compare-parse.bench.ts
 /**
- * Compares the current `Parser`/`DomParser`, their v0.1.x counterparts, and
- * `jsdom` for parsing and querying.
+ * Compares the current `Parser`/`DomParser`, their v0.2.1 and v0.1.x
+ * counterparts, and `jsdom` for parsing and querying.
  *
  * ```bash
  * node --experimental-strip-types bench/compare-parse.bench.ts
@@ -19,6 +19,10 @@ import { DomParser, Parser } from "../dist/index.js";
 
 const requireV01 = createRequire(import.meta.url);
 const v01 = requireV01("./fixtures/v0.1-latest/dist/index.cjs") as {
+  Parser: () => { parseFromString(source: string): { root: Doc } };
+  DomParser: () => { parseFromString(source: string): { root: Doc } };
+};
+const v021 = requireV01("./fixtures/v0.2.1/dist/index.cjs") as {
   Parser: () => { parseFromString(source: string): { root: Doc } };
   DomParser: () => { parseFromString(source: string): { root: Doc } };
 };
@@ -82,6 +86,8 @@ type Doc = any;
 
 const parseParser = (): Doc => Parser().parseFromString(html).root;
 const parseDomParser = (): Doc => DomParser().parseFromString(html).root;
+const parseV021Parser = (): Doc => v021.Parser().parseFromString(html).root;
+const parseV021DomParser = (): Doc => v021.DomParser().parseFromString(html).root;
 const parseV01Parser = (): Doc => v01.Parser().parseFromString(html).root;
 const parseV01DomParser = (): Doc => v01.DomParser().parseFromString(html).root;
 const parseJsdom = (): Doc => new JSDOM(html).window.document;
@@ -108,12 +114,15 @@ export function runBenchmarks(): BenchmarkResults {
   const parse: Measurement[] = [
     { label: "Parser", value: average(() => parseParser()) },
     { label: "DomParser", value: average(() => parseDomParser()) },
+    { label: "Parser (0.2.1)", value: average(() => parseV021Parser()) },
+    { label: "DomParser (0.2.1)", value: average(() => parseV021DomParser()) },
     { label: "Parser (0.1.x)", value: average(() => parseV01Parser()) },
     { label: "DomParser (0.1.x)", value: average(() => parseV01DomParser()) },
     { label: "jsdom", value: average(() => parseJsdom()) },
   ];
 
   const domParserDoc = parseDomParser();
+  const v021DomParserDoc = parseV021DomParser();
   const v01DomParserDoc = parseV01DomParser();
   const jsdomDoc = parseJsdom();
 
@@ -121,6 +130,10 @@ export function runBenchmarks(): BenchmarkResults {
     {
       label: "DomParser",
       value: average(() => benchmarkQuery(domParserDoc), QUERY_RUNS, QUERY_WARMUPS),
+    },
+    {
+      label: "DomParser (0.2.1)",
+      value: average(() => benchmarkQuery(v021DomParserDoc), QUERY_RUNS, QUERY_WARMUPS),
     },
     {
       label: "DomParser (0.1.x)",
@@ -133,10 +146,15 @@ export function runBenchmarks(): BenchmarkResults {
   ];
 
   const domParserDocs = Array.from({ length: GENERATE_RUNS }, () => parseDomParser());
+  const v021DomParserDocs = Array.from({ length: GENERATE_RUNS }, () => parseV021DomParser());
   const jsdomDocs = Array.from({ length: GENERATE_RUNS }, () => parseJsdom());
   const startDomParser = performance.now();
   for (const doc of domParserDocs) benchmarkGenerate(doc, doc.createElement.bind(doc));
   const domParserGenerate = (performance.now() - startDomParser) / GENERATE_RUNS;
+
+  const startV021DomParser = performance.now();
+  for (const doc of v021DomParserDocs) benchmarkGenerate(doc, doc.createElement.bind(doc));
+  const v021DomParserGenerate = (performance.now() - startV021DomParser) / GENERATE_RUNS;
 
   const startJsdom = performance.now();
   for (const doc of jsdomDocs) benchmarkGenerate(doc, doc.createElement.bind(doc));
@@ -144,6 +162,7 @@ export function runBenchmarks(): BenchmarkResults {
 
   const generate: Measurement[] = [
     { label: "DomParser", value: domParserGenerate },
+    { label: "DomParser (0.2.1)", value: v021DomParserGenerate },
     { label: "jsdom", value: jsdomGenerate },
   ];
 

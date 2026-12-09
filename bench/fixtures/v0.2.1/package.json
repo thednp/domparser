@@ -1,0 +1,90 @@
+{
+  "name": "@thednp/domparser",
+  "version": "0.2.1",
+  "description": "🍝 Super light HTML parser for isomorphic applications.",
+  "keywords": [
+    "dom",
+    "domparser",
+    "html",
+    "parser"
+  ],
+  "bugs": {
+    "url": "https://github.com/thednp/domparser/issues"
+  },
+  "license": "MIT",
+  "author": "thednp",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thednp/domparser.git"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    "llms.txt",
+    "LICENSE",
+    "package.json"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "browser": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./dom": {
+      "import": "./dist/dom.js",
+      "require": "./dist/dom.cjs"
+    },
+    "./dom-parser": {
+      "import": "./dist/dom-parser.js",
+      "require": "./dist/dom-parser.cjs"
+    },
+    "./parser": {
+      "import": "./dist/parser.js",
+      "require": "./dist/parser.cjs"
+    },
+    "./package.json": "./package.json"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
+  "scripts": {
+    "pre-test": "vpr clean-coverage",
+    "dev": "vp dev docs --port 3000",
+    "test": "vpr pre-test && vp test --run --browser.headless",
+    "test:watch": "vpr pre-test && vp test --browser.headless",
+    "clean-coverage": "rm -rf coverage .nyc_output .coverage",
+    "format": "vp fmt src",
+    "lint": "vpr lint:ts && vpr check:ts",
+    "lint:ts": "vp lint src",
+    "check:ts": "tsc --noEmit",
+    "fix:ts": "vp lint src --fix",
+    "build": "vp pack",
+    "bench": "vpr bench:parse && vpr bench:query && vpr bench:serialize && vpr bench:memory && vpr bench:compare",
+    "bench:parse": "vpx bench/parse.bench.ts",
+    "bench:query": "vpx bench/query.bench.ts",
+    "bench:serialize": "vpx bench/serialize.bench.ts",
+    "bench:memory": "node --expose-gc --experimental-strip-types bench/memory.bench.ts",
+    "bench:tokenize-compare": "vpx bench/tokenize-compare.cjs",
+    "bench:compare": "vpr bench:compare-parse && vpr bench:compare-selectors && vpr bench:update-readme",
+    "bench:compare-parse": "vpx bench/compare-parse.bench.ts",
+    "bench:compare-selectors": "vpx bench/compare-selectors.bench.ts",
+    "bench:update-readme": "vpx bench/update-readme.ts"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0",
+    "@types/node": "^26.6.11",
+    "@vitest/coverage-istanbul": "5.1.2",
+    "jsdom": "^31.0.1",
+    "typescript": "^7.0.2",
+    "vite-plus": "1.9.0"
+  },
+  "commonjs": "./dist/index.cjs"
+}

@@ -1,32 +1,32 @@
 # Benchmark Suite
 
-Comparative benchmarks between **v0.1.9** (latest v0.1.x) and the current version.
+Comparative benchmarks between **v0.1.9** (latest v0.1.x), **v0.2.1** (the previous stable release) and the current version. The `vs v0.2.1` column is the gain of the current release over the previous stable one.
 
 ## Latest Version Comparison Results
 
-Current version vs `v0.1.9` — Node.js v26.15.0, higher is better:
+Current version vs `v0.2.1` (and `v0.1.9`) — Node.js v26.15.0, higher is better:
 
-| Benchmark     | Fixture (size)                     |         v0.1.9 |       Current |       Result |
-| ------------- | ---------------------------------- | -------------: | ------------: | -----------: |
-| **Parse**     | Small (~1.1 kB)                    |   11,514 ops/s |  29,863 ops/s |  ▲ **2.59x** |
-| **Parse**     | Medium (~88 kB)                    |      134 ops/s |     491 ops/s |  ▲ **3.67x** |
-| **Parse**     | Large (~870 kB)                    |     12.2 ops/s |    42.8 ops/s |  ▲ **3.52x** |
-| **Parse**     | Deep nesting (~4.5 kB, 100 levels) |    2,491 ops/s |   9,569 ops/s |  ▲ **3.84x** |
-| **Parse**     | SVG-heavy (~25 kB, 50 icons)       |      477 ops/s |   1,688 ops/s |  ▲ **3.54x** |
-| **DomParse**  | Small (~1.1 kB)                    |    1,894 ops/s |   8,778 ops/s |  ▲ **4.64x** |
-| **DomParse**  | Medium (~88 kB)                    |     26.5 ops/s |     168 ops/s |  ▲ **6.32x** |
-| **DomParse**  | Large (~870 kB)                    |     2.56 ops/s |    14.2 ops/s |  ▲ **5.55x** |
-| **DomParse**  | Deep nesting (~4.5 kB, 100 levels) |      660 ops/s |   3,557 ops/s |  ▲ **5.39x** |
-| **DomParse**  | SVG-heavy (~25 kB, 50 icons)       |      164 ops/s |     802 ops/s |  ▲ **4.90x** |
-| **Query**     | Medium (~88 kB, 15 selectors)      |    1,737 ops/s |  16,993 ops/s |  ▲ **9.78x** |
-| **Query**     | Large (~870 kB, 15 selectors)      |     73.9 ops/s |   1,142 ops/s | ▲ **15.45x** |
-| **Query**     | SVG-heavy (~25 kB, 15 selectors)   |    9,293 ops/s |  91,241 ops/s |  ▲ **9.82x** |
-| **Serialize** | Small (~1.1 kB)                    |   35,643 ops/s |  66,964 ops/s |  ▲ **1.88x** |
-| **Serialize** | Medium (~88 kB)                    |      382 ops/s |     895 ops/s |  ▲ **2.34x** |
-| **Serialize** | Deep nesting (~4.5 kB)             |    9,658 ops/s |  20,576 ops/s |  ▲ **2.13x** |
-| **Serialize** | SVG-heavy (~25 kB)                 |    2,603 ops/s |   6,567 ops/s |  ▲ **2.52x** |
-| **Memory**    | Medium (~88 kB)                    |  14.74 MB heap |  2.03 MB heap |   7.25x less |
-| **Memory**    | Large (~870 kB)                    | 130.29 MB heap | 16.56 MB heap |   7.87x less |
+| Benchmark     | Fixture (size)                     |         v0.1.9 |         v0.2.1 |       Current |   vs v0.2.1 |
+| ------------- | ---------------------------------- | -------------: | -------------: | ------------: | ----------: |
+| **Parse**     | Small (~1.1 kB)                    |   11,674 ops/s |   13,902 ops/s |  30,441 ops/s | ▲ **2.19x** |
+| **Parse**     | Medium (~88 kB)                    |      138 ops/s |      183 ops/s |     491 ops/s | ▲ **2.68x** |
+| **Parse**     | Large (~870 kB)                    |     12.6 ops/s |     14.9 ops/s |    44.0 ops/s | ▲ **2.95x** |
+| **Parse**     | Deep nesting (~4.5 kB, 100 levels) |    2,587 ops/s |    3,854 ops/s |   9,990 ops/s | ▲ **2.59x** |
+| **Parse**     | SVG-heavy (~25 kB, 50 icons)       |      465 ops/s |      744 ops/s |   1,611 ops/s | ▲ **2.17x** |
+| **DomParse**  | Small (~1.1 kB)                    |    2,126 ops/s |    2,043 ops/s |   9,255 ops/s | ▲ **4.53x** |
+| **DomParse**  | Medium (~88 kB)                    |     27.4 ops/s |     26.8 ops/s |     172 ops/s | ▲ **6.43x** |
+| **DomParse**  | Large (~870 kB)                    |      2.6 ops/s |      2.7 ops/s |    14.3 ops/s | ▲ **5.34x** |
+| **DomParse**  | Deep nesting (~4.5 kB, 100 levels) |      653 ops/s |      796 ops/s |   3,400 ops/s | ▲ **4.27x** |
+| **DomParse**  | SVG-heavy (~25 kB, 50 icons)       |      166 ops/s |      194 ops/s |     728 ops/s | ▲ **3.76x** |
+| **Query**     | Medium (~88 kB, 15 selectors)      |    1,690 ops/s |    6,125 ops/s |  15,507 ops/s | ▲ **2.53x** |
+| **Query**     | Large (~870 kB, 15 selectors)      |     74.3 ops/s |      148 ops/s |   1,170 ops/s | ▲ **7.90x** |
+| **Query**     | SVG-heavy (~25 kB, 15 selectors)   |    9,004 ops/s |   36,828 ops/s |  80,300 ops/s | ▲ **2.18x** |
+| **Serialize** | Small (~1.1 kB)                    |   35,621 ops/s |   51,688 ops/s |  60,048 ops/s | ▲ **1.16x** |
+| **Serialize** | Medium (~88 kB)                    |      399 ops/s |      515 ops/s |     850 ops/s | ▲ **1.65x** |
+| **Serialize** | Deep nesting (~4.5 kB)             |    9,881 ops/s |   16,287 ops/s |  15,106 ops/s | ▼ **0.93x** |
+| **Serialize** | SVG-heavy (~25 kB)                 |    2,932 ops/s |    4,926 ops/s |   6,125 ops/s | ▲ **1.24x** |
+| **Memory**    | Medium (~88 kB)                    |  14.73 MB heap |  14.52 MB heap |  2.04 MB heap |  7.13x less |
+| **Memory**    | Large (~870 kB)                    | 130.07 MB heap | 128.63 MB heap | 16.56 MB heap |  7.77x less |
 
 > **Parse** and **DomParse** throughput counts one `parseFromString` call; **Query** throughput counts one `querySelector` + `querySelectorAll` pair; **Serialize** throughput counts one `innerHTML`/`outerHTML`/`textContent` access.
 >
@@ -61,7 +61,7 @@ node --experimental-strip-types bench/compare-parse.bench.ts
 node --experimental-strip-types bench/compare-selectors.bench.ts
 node --experimental-strip-types bench/update-readme.ts
 
-# Verify tokenizer output matches v0.1.x
+# Verify tokenizer output matches v0.1.x and v0.2.1
 pnpm bench:tokenize-compare
 ```
 
