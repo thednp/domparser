@@ -557,11 +557,28 @@ console.log(doc.documentElement?.innerHTML);
 
 The same option is available for the tokenizer: `tokenize(html, { preserveWhitespace: true })`.
 
+### DomParser - Decode Entities
+
+By default the character references are passed through as they are: a text node or an attribute value keeps its `&amp;` references. Pass `decodeEntities` to decode them instead — the named XML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) and the numeric references (decimal and hexadecimal), with invalid code points replaced by `�`:
+
+```ts
+const { root: doc } = DomParser({ decodeEntities: true }).parseFromString(
+  `<p title="Tom &amp; Jerry">Fish &amp; Chips</p>`,
+);
+
+console.log(doc.querySelector("p")?.getAttribute("title"));
+// > "Tom & Jerry"
+console.log(doc.querySelector("p")?.textContent);
+// > "Fish & Chips"
+```
+
+The content of `script` and `style` elements is raw text and is not decoded, and named HTML entities outside the XML set (such as `&copy;`) are kept as they are. The same option is available for the lightweight `Parser`, for the tokenizer (`tokenize(html, { decodeEntities: true })`, text tokens only) and as the exported `decodeEntities` helper.
+
 ### Some caveats
 
 - Methods like `createElement`, `getElementById`, etc., are designed to be called on the root node instance (`doc.createElement(...)`) and rely on `this` being bound to the root node object. Destructuring (e.g., `const { createElement } = DomParser.parseFromString()`) will detach these methods from their intended `this` context and cause errors; a workaround would be `createElement.call(yourRootNode, ...arguments)` but that would be detrimental to the readability of the code.
 - If you call `DomParser` with an invalid HTML parameter or invalid parser options, it will throw a specific error.
-- The serializer escapes the quote of an attribute value and the `<` of a text node, so serialized markup cannot break out of an attribute or be re-parsed as a tag. The other characters are passed through as they are, because the parser does not decode entities. The parser is **not** an HTML sanitizer: `filterTags`/`filterAttrs` only remove the configured names, URL schemes such as `javascript:` are not filtered and untrusted values that you set through the API (`setAttribute`, text nodes) are your responsibility to encode before serving the serialized output.
+- The serializer escapes the quote of an attribute value and the `<` of a text node, so serialized markup cannot break out of an attribute or be re-parsed as a tag. The other characters are passed through as they are, because the parser does not decode entities by default (see the opt-in `decodeEntities` option). The parser is **not** an HTML sanitizer: `filterTags`/`filterAttrs` only remove the configured names, URL schemes such as `javascript:` are not filtered and untrusted values that you set through the API (`setAttribute`, text nodes) are your responsibility to encode before serving the serialized output.
 
 Examples:
 
@@ -1424,6 +1441,7 @@ The tokenizer accepts the following options:
 | `maxScriptSize`      | `131072` | the maximum size in bytes of a script or style block            |
 | `chunkSize`          | `65536`  | the size in bytes of the chunks the source is read in           |
 | `preserveWhitespace` | `false`  | keep the whitespace only text nodes and the original whitespace |
+| `decodeEntities`     | `false`  | decode the character references of the text tokens              |
 
 The tokenizer follows the HTML specification for the raw text elements and for the quoted attribute values:
 

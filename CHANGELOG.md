@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-10
+
+### Added
+
+- **Opt-in entity decoding** — `decodeEntities: true` on `DomParser`, on the lightweight `Parser` and on `tokenize` decodes the character references of the text nodes and the attribute values: the named XML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) and the numeric references (decimal and hexadecimal), invalid code points become `�` the same way a browser replaces them. The content of `script` and `style` elements is raw text and is not decoded. The option is off by default, the references are passed through as they are, and named HTML entities outside the XML set (such as `&copy;`) are kept as they are. The `decodeEntities` helper is exported for consumers that generate code or text from parsed values.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
