@@ -590,6 +590,22 @@ DomParser.parserFromString({});
 // > DomParserError: 1st parameter is not a string
 ```
 
+### Security & Sanitization
+
+**Threat model.** Parsing is inert: the parser never executes scripts, never touches the network or a live DOM, and contains no `eval`. A parsed tree is plain data, so parsing and querying untrusted markup is safe within the resource limits below. Risk starts where the tree is turned back into something executable or rendered — serialized markup served to a browser, values copied into generated code, or URLs followed by your application.
+
+**The parser is not a sanitizer.** Nothing is filtered by default. `filterTags`/`filterAttrs` remove only the names you configure (see the example in [DomParser - Create DOM from HTML](#domparser---create-dom-from-html) for a denylist of common XSS vectors), and a denylist is never complete protection on its own. For markup that came from untrusted sources and will be served or inserted into a page, sanitize with an allowlist at that layer (for example DOMPurify on the serving side, or an allowlist check in `onNodeCallback`). URL schemes are not filtered either: `javascript:` and `data:text/html` hrefs pass through unless you remove the attributes or validate the schemes yourself.
+
+| Use                                | Risk        | Guidance                                                                                                                                                                                                                                                                  |
+| ---------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Parse + query / extract text       | Low         | Safe on untrusted input.                                                                                                                                                                                                                                                  |
+| Parse + re-serialize to serve HTML | Medium–High | Filter with `filterTags`/`filterAttrs` **and** sanitize with an allowlist before serving. The serializer escapes `"` in attribute values and `<` in text nodes, but passes `&` through (entities are not decoded by default), so it is not a substitute for sanitization. |
+| Generate code from parsed values   | Medium      | Quote and escape every value you emit (for example `JSON.stringify`), decode entities with the opt-in `decodeEntities` option or the exported helper where decoded text is expected, and validate URL schemes.                                                            |
+
+**Resource limits.** The tokenizer reads the source in 64KB chunks and caps `script`/`style` content at 128KB (`maxScriptSize`), the selector cache is bounded (100 entries) and lenient-mode warnings are capped (the first 10 repairs, then one summary line). There is no built-in limit on the total input size or the resulting node count — impose your own size limit on untrusted input before parsing.
+
+See [SECURITY.md](https://github.com/thednp/domparser/blob/master/SECURITY.md) for how to report a vulnerability.
+
 ## API Reference
 
 ### Document API

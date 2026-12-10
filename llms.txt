@@ -6,6 +6,8 @@
 
 The `0.3` release adds a lenient mode (`DomParser({ lenient: true })`) that repairs imbalanced markup instead of throwing and reports every repair, a block aware serializer (`innerHTML`, `outerHTML`, `textContent`), the `innerText` accessor with browser parity, the `preformatted` accessor and an opt-in `preserveWhitespace` mode for the tokenizer and the DomParser. The tokenizer follows the HTML specification for the raw text elements (`<script>`, `<style>`) and for the quoted attribute values, so an unbalanced quote no longer swallows the rest of the document and a `>` inside a quoted attribute value no longer drops the attributes of a tag.
 
+Security model: parsing is inert (no script execution, no network, no live DOM), so parsing and querying untrusted markup is safe within resource limits. The parser is **not** an HTML sanitizer: nothing is filtered by default, `filterTags`/`filterAttrs` remove only the configured names, URL schemes such as `javascript:` are not filtered, and the serializer escapes only attribute quotes and the `<` of text nodes. Re-serialized output derived from untrusted markup must be sanitized with an allowlist before serving. Resource limits: 64KB tokenizer chunks, 128KB cap on `script`/`style` content, bounded selector cache (100 entries) and capped repair warnings; there is no built-in limit on total input size or node count.
+
 ## Documentation
 
 - [README](https://github.com/thednp/domparser/blob/master/README.md): Full API reference with examples for Parser, DomParser, and DOM creation
