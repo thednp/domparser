@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] - 2026-12-10
+
+### Fixed
+
+- **Self dependency removed** — The published `0.3.1` package carried a `link:` self dependency (`@thednp/domparser`) in its `dependencies`. It served no purpose and is removed now, the package is dependency-free again as it was before `0.3.1`.
+
 ## [0.3.1] - 2026-12-10
 
 ### Added
