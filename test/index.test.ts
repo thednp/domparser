@@ -479,11 +479,14 @@ describe(`Test DOMParser`, () => {
 
     // the light Parser decodes as well when asked to
     const light = Parser({ decodeEntities: true }).parseFromString(html).root;
-    const lightParagraph = light.children[0].children[0];
-    expect(lightParagraph.attributes.title).toEqual("Tom & Jerry — ok");
-    expect(lightParagraph.children[0].nodeValue).toEqual("Fish & Chips");
+    const lightParagraph = light.children?.[0]?.children?.[0];
+    expect(lightParagraph?.attributes?.title).toEqual("Tom & Jerry — ok");
+    expect(lightParagraph?.children?.[0]?.nodeValue).toEqual("Fish & Chips");
     const lightRaw = Parser().parseFromString(html).root;
-    expect(lightRaw.children[0].children[0].attributes.title).toEqual("Tom &amp; Jerry &#8212; ok");
+    // @ts-expect-error - this is ok
+    expect(lightRaw.children[0]?.children[0].attributes.title).toEqual(
+      "Tom &amp; Jerry &#8212; ok",
+    );
 
     // the tokenizer decodes the text tokens only, the tag tokens keep the
     // references of the attribute values for the attribute scanners

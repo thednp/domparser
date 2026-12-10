@@ -9,6 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 ### Added
 
 - **Opt-in entity decoding** — `decodeEntities: true` on `DomParser`, on the lightweight `Parser` and on `tokenize` decodes the character references of the text nodes and the attribute values: the named XML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) and the numeric references (decimal and hexadecimal), invalid code points become `�` the same way a browser replaces them. The content of `script` and `style` elements is raw text and is not decoded. The option is off by default, the references are passed through as they are, and named HTML entities outside the XML set (such as `&copy;`) are kept as they are. The `decodeEntities` helper is exported for consumers that generate code or text from parsed values.
+- **Parser options** — The lightweight `Parser` accepts options now: `Parser({ decodeEntities: true })` and `Parser({ preserveWhitespace: true })`. The factory took no options before and always dropped the whitespace only text nodes, the option is forwarded to the tokenizer and to the attribute scanner. The `ParserOptions` type is exported.
+- **Attribute helper decoding** — `getBaseAttributes(token, true)` and `getAttributes(token, { decodeEntities: true })` decode the character references of the attribute values.
+
+### Changed
+
+- Nothing by default — with `decodeEntities` off, the tokenizer output and both parser outputs are byte-identical to `0.3.0`.
 
 ## [0.3.0] - 2026-12-09
 

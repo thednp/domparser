@@ -20,16 +20,16 @@ Unlike alternatives such as [jsdom](https://github.com/jsdom/jsdom) or [cheerio]
 HTML Parsing Performance (1000 runs average) (HTML 2132 characters)
 
 Parser            █ 0.021ms
-DomParser         █ 0.049ms
-Parser (0.2.1)    █ 0.063ms
-Parser (0.1.x)    █ 0.086ms
-DomParser (0.2.1) ████ 0.363ms
-DomParser (0.1.x) ████ 0.371ms
-jsdom             ██████████████████████████████████████████████████ 5.07ms
+DomParser         █ 0.051ms
+Parser (0.2.1)    █ 0.071ms
+Parser (0.1.x)    █ 0.084ms
+DomParser (0.2.1) ████ 0.368ms
+DomParser (0.1.x) ████ 0.381ms
+jsdom             ██████████████████████████████████████████████████ 4.94ms
 
-0ms                      2.53ms                   5.07ms
+0ms                      2.47ms                   4.94ms
 
-Generated on 2026-12-09 22:41:33 UTC
+Generated on 2026-12-10 00:08:00 UTC
 ```
 
 <!-- jsdom-benchmark:parse:end -->
@@ -41,14 +41,14 @@ Generated on 2026-12-09 22:41:33 UTC
 ```
 Query Performance (1000 runs average, per querySelectorAll call of 13 paragraphs)
 
-DomParser         ██████████ 2.25µs
-DomParser (0.2.1) ████████████ 2.62µs
-DomParser (0.1.x) ████████████████████████████████ 6.97µs
-jsdom             ██████████████████████████████████████████████████ 11.0µs
+DomParser         ███████████ 2.54µs
+DomParser (0.2.1) ████████████ 2.75µs
+DomParser (0.1.x) ████████████████████████████████████████████████ 11.3µs
+jsdom             ██████████████████████████████████████████████████ 11.7µs
 
-0µs                      5.51µs                   11.0µs
+0µs                      5.84µs                   11.7µs
 
-Generated on 2026-12-09 22:41:33 UTC
+Generated on 2026-12-10 00:08:00 UTC
 ```
 
 <!-- jsdom-benchmark:query:end -->

@@ -1,6 +1,6 @@
 {
   "name": "@thednp/domparser",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "description": "🍝 Super light HTML parser for isomorphic applications.",
   "keywords": [
     "dom",
@@ -75,9 +75,6 @@
     "bench:update-readme": "vpx bench/update-readme.ts",
     "prepublishOnly": "vp up --latest && vpr build && vp check --fix",
     "prepare": "vp config"
-  },
-  "dependencies": {
-    "@thednp/domparser": "link:"
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
