@@ -1,35 +1,38 @@
 name: ci
+
 on:
   push:
     branches:
       - master
     paths:
-      - src/*
-      - src/parts/*
-      - test/*
-      - .github/workflows/ci.yml
+      - src/**
+      - test/**
       - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.json
+      - vite.config.ts
+      - .github/workflows/ci.yml
   pull_request:
     branches:
       - master
     paths:
-      - src/*
-      - src/parts/*
-      - test/*
-      - .github/workflows/ci.yml
+      - src/**
+      - test/**
       - package.json
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.json
+      - vite.config.ts
+      - .github/workflows/ci.yml
+
 jobs:
   test:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     name: Test on Node
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Node Setup
-        uses: actions/setup-node@v4
-        with:
-          node-version: 26
+        uses: actions/checkout@v7
 
       - name: Setup Vite+
         uses: voidzero-dev/setup-vp@v1.21.2
@@ -37,16 +40,11 @@ jobs:
           node-version: "26"
           cache: true
 
-      - name: Lint, Format, Type check
+      - name: Check formatting, lint, and types
         run: vp check
 
       - name: Build
-        run: vpr build
+        run: vp pack
 
-      - name: ViTest
-        run: vpr test
-
-      - name: Upload coverage report to coveralls.io...
-        uses: coverallsapp/github-action@master
-        with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Test
+        run: vp test

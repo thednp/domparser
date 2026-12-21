@@ -1,7 +1,7 @@
-.nyc_output
 node_modules
+.nyc_output
 experiments
-coverage
 TMP
-test/_screenshots_
+coverage
 .vitest/
+test/__screenshots__

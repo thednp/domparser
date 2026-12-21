@@ -1,10 +1,40 @@
 /*!
-* @thednp/domparser CJS v0.1.9
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
+ * @thednp/domparser CJS v0.1.9
+ * Copyright 2026 © thednp
+ * Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
+ */
 
-import { C as TagAttr, D as TextOrComment, E as TextNode, O as TextToken, S as SelectorPart, T as TextLike, _ as NodeLike, a as CommentLike, b as RootLike, c as DOMNodeAttributes, d as ElementAPI, f as GetAttributesOptions, g as NodeAPI, h as MaybeChildNode, i as ChildNodeList, k as TokenizerOptions, l as DomParserOptions, m as MatchFunction, n as ChildLike, o as CommentNode, p as HTMLToken, r as ChildNode, s as DOMNode, t as ChildElementList, u as DomParserResult, v as NodeLikeAttributes, w as TagNames, x as RootNode, y as ParseResult } from "./types-nb0dzUo9.cjs";
+import {
+  C as TagAttr,
+  D as TextOrComment,
+  E as TextNode,
+  O as TextToken,
+  S as SelectorPart,
+  T as TextLike,
+  _ as NodeLike,
+  a as CommentLike,
+  b as RootLike,
+  c as DOMNodeAttributes,
+  d as ElementAPI,
+  f as GetAttributesOptions,
+  g as NodeAPI,
+  h as MaybeChildNode,
+  i as ChildNodeList,
+  k as TokenizerOptions,
+  l as DomParserOptions,
+  m as MatchFunction,
+  n as ChildLike,
+  o as CommentNode,
+  p as HTMLToken,
+  r as ChildNode,
+  s as DOMNode,
+  t as ChildElementList,
+  u as DomParserResult,
+  v as NodeLikeAttributes,
+  w as TagNames,
+  x as RootNode,
+  y as ParseResult,
+} from "./types-nb0dzUo9.cjs";
 import { createBasicNode, createDocument, createElement, createNode } from "./dom.cjs";
 import { Parser } from "./parser.cjs";
 import { DomParser } from "./dom-parser.cjs";
@@ -25,7 +55,10 @@ declare const getBaseAttributes: (token: string) => NodeLikeAttributes;
  * @param config an optional set of options
  * @returns the attributes object
  */
-declare const getAttributes: (tagStr: string, config?: Partial<GetAttributesOptions>) => NodeLikeAttributes;
+declare const getAttributes: (
+  tagStr: string,
+  config?: Partial<GetAttributesOptions>,
+) => NodeLikeAttributes;
 /**
  * Converts a string to lowercase.
  * @param str The string to convert.
@@ -80,7 +113,10 @@ declare const charCodeAt: (str: string, index: number) => number;
  * @param props An object where keys are property names and values are property descriptors.
  * @returns The object after defining the properties.
  */
-declare const defineProperties: <T extends Record<string, unknown>>(obj: T, props: Record<PropertyKey, PropertyDescriptor>) => T;
+declare const defineProperties: <T extends Record<string, unknown>>(
+  obj: T,
+  props: Record<PropertyKey, PropertyDescriptor>,
+) => T;
 /**
  * Checks if a node is an object.
  * @param node The object to check.
@@ -92,7 +128,9 @@ declare const isObj: (node: unknown) => node is object;
  * @param node The object to check.
  * @returns `true` if the node is an object, `false` otherwise.
  */
-declare const isRoot: (node: RootLike | RootNode | ChildLike | ChildNode) => node is RootLike | RootNode;
+declare const isRoot: (
+  node: RootLike | RootNode | ChildLike | ChildNode,
+) => node is RootLike | RootNode;
 /**
  * Checks if a node is a tag node (`NodeLike` or `DOMNode`).
  * @param node The node to check.
@@ -106,13 +144,15 @@ declare const isTag: (node: ChildLike | ChildNode) => node is NodeLike | DOMNode
  * @param node The node to check.
  * @returns `true` if the node is a tag node, `false` otherwise.
  */
-declare const isNode: (node: ChildLike | ChildNode | NodeLikeAttributes | string | number) => node is ChildLike | NodeLike | DOMNode;
+declare const isNode: (
+  node: ChildLike | ChildNode | NodeLikeAttributes | string | number,
+) => node is ChildLike | NodeLike | DOMNode;
 /**
  * Checks if a value is a primitive (number or string).
  * @param val The value to check.
  * @returns `true` if the value is a primitive, `false` otherwise.
  */
-declare const isPrimitive: <T extends (number | string)>(val: unknown) => val is T;
+declare const isPrimitive: <T extends number | string>(val: unknown) => val is T;
 /**
  * Trim a string value.
  * @param str A string value
@@ -165,5 +205,64 @@ declare const matchesSelector: (node: DOMNode, selector: string) => boolean;
 //#region package.json.d.ts
 declare let version: string;
 //#endregion
-export { ATTR_REGEX, ChildElementList, ChildLike, ChildNode, ChildNodeList, CommentLike, CommentNode, DOMNode, DOMNodeAttributes, DOM_ERROR, DomParser, DomParserOptions, DomParserResult, ElementAPI, GetAttributesOptions, HTMLToken, MatchFunction, MaybeChildNode, NodeAPI, NodeLike, NodeLikeAttributes, ParseResult, Parser, RootLike, RootNode, SelectorPart, TagAttr, TagNames, TextLike, TextNode, TextOrComment, TextToken, TokenizerOptions, charCodeAt, createBasicNode, createDocument, createElement, createNode, defineProperties, endsWith, escape, fromCharCode, getAttributes, getBaseAttributes, isNode, isObj, isPrimitive, isRoot, isTag, matchesSelector, selectorCache, selfClosingTags, startsWith, toLowerCase, toUpperCase, tokenize, trim, version };
+export {
+  ATTR_REGEX,
+  ChildElementList,
+  ChildLike,
+  ChildNode,
+  ChildNodeList,
+  CommentLike,
+  CommentNode,
+  DOMNode,
+  DOMNodeAttributes,
+  DOM_ERROR,
+  DomParser,
+  DomParserOptions,
+  DomParserResult,
+  ElementAPI,
+  GetAttributesOptions,
+  HTMLToken,
+  MatchFunction,
+  MaybeChildNode,
+  NodeAPI,
+  NodeLike,
+  NodeLikeAttributes,
+  ParseResult,
+  Parser,
+  RootLike,
+  RootNode,
+  SelectorPart,
+  TagAttr,
+  TagNames,
+  TextLike,
+  TextNode,
+  TextOrComment,
+  TextToken,
+  TokenizerOptions,
+  charCodeAt,
+  createBasicNode,
+  createDocument,
+  createElement,
+  createNode,
+  defineProperties,
+  endsWith,
+  escape,
+  fromCharCode,
+  getAttributes,
+  getBaseAttributes,
+  isNode,
+  isObj,
+  isPrimitive,
+  isRoot,
+  isTag,
+  matchesSelector,
+  selectorCache,
+  selfClosingTags,
+  startsWith,
+  toLowerCase,
+  toUpperCase,
+  tokenize,
+  trim,
+  version,
+};
 //# sourceMappingURL=index.d.cts.map

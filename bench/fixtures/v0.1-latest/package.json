@@ -2,26 +2,32 @@
   "name": "@thednp/domparser",
   "version": "0.1.9",
   "description": "🍝 Super light HTML parser for isomorphic applications.",
+  "keywords": [
+    "dom",
+    "domparser",
+    "html",
+    "parser"
+  ],
+  "bugs": {
+    "url": "https://github.com/thednp/domparser/issues"
+  },
   "license": "MIT",
   "author": "thednp",
-  "type": "module",
-  "browser": "./dist/index.js",
-  "main": "./dist/index.cjs",
-  "types": "./dist/index.d.cts",
-  "module": "./dist/index.js",
-  "commonjs": "./dist/index.cjs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thednp/domparser.git"
+  },
   "files": [
     "dist",
     "README.md",
     "LICENSE",
     "package.json"
   ],
-  "keywords": [
-    "domparser",
-    "html",
-    "dom",
-    "parser"
-  ],
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "browser": "./dist/index.js",
+  "types": "./dist/index.d.cts",
   "exports": {
     ".": {
       "import": "./dist/index.js",
@@ -41,16 +47,21 @@
     },
     "./package.json": "./package.json"
   },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/thednp/domparser.git"
-  },
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "bugs": {
-    "url": "https://github.com/thednp/domparser/issues"
+  "scripts": {
+    "pre-test": "pnpm clean-coverage",
+    "dev": "vite serve demo --port 3000",
+    "test": "pnpm pre-test && vitest --browser.headless",
+    "clean-coverage": "rm -rf coverage .nyc_output .coverage",
+    "format": "deno fmt src",
+    "lint": "pnpm lint:ts && pnpm check:ts",
+    "lint:ts": "deno lint src",
+    "check:ts": "tsc --noEmit",
+    "fix:ts": "deno lint src --fix",
+    "build": "tsdown"
   },
   "devDependencies": {
     "@types/jsdom": "^28.0.1",
@@ -64,16 +75,5 @@
     "vite-plugin-strip-comments": "^0.0.10",
     "vitest": "^4.1.2"
   },
-  "scripts": {
-    "pre-test": "pnpm clean-coverage",
-    "dev": "vite serve demo --port 3000",
-    "test": "pnpm pre-test && vitest --browser.headless",
-    "clean-coverage": "rm -rf coverage .nyc_output .coverage",
-    "format": "deno fmt src",
-    "lint": "pnpm lint:ts && pnpm check:ts",
-    "lint:ts": "deno lint src",
-    "check:ts": "tsc --noEmit",
-    "fix:ts": "deno lint src --fix",
-    "build": "tsdown"
-  }
+  "commonjs": "./dist/index.cjs"
 }

@@ -1,8 +1,8 @@
 /*!
-* @thednp/domparser CJS v0.1.9
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
+ * @thednp/domparser CJS v0.1.9
+ * Copyright 2026 © thednp
+ * Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
+ */
 
 import { y as ParseResult } from "./types-nb0dzUo9.cjs";
 

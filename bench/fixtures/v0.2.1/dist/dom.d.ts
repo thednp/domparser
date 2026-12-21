@@ -1,11 +1,23 @@
-import { E as TextNode, h as MaybeChildNode, i as ChildNodeList, o as CommentNode, s as DOMNode, v as NodeLikeAttributes, w as TagNames, x as RootNode } from "./types-ByAIX5sz.js";
+import {
+  E as TextNode,
+  h as MaybeChildNode,
+  i as ChildNodeList,
+  o as CommentNode,
+  s as DOMNode,
+  v as NodeLikeAttributes,
+  w as TagNames,
+  x as RootNode,
+} from "./types-ByAIX5sz.js";
 /**
  * Creates a basic text or comment node.
  * @param nodeName The node name ("#text" or "#comment").
  * @param text The text content of the node.
  * @returns A TextNode or CommentNode object.
  */
-export declare function createBasicNode<T extends "#text" | "#comment">(nodeName: T, text: string): TextNode | CommentNode;
+export declare function createBasicNode<T extends "#text" | "#comment">(
+  nodeName: T,
+  text: string,
+): TextNode | CommentNode;
 /**
  * Creates a DOM-like Node (`DOMNode` or `RootNode`) with DOM API properties and methods.
  * This function extends the basic `NodeLike` from **Parser** by adding DOM-specific
@@ -16,7 +28,11 @@ export declare function createBasicNode<T extends "#text" | "#comment">(nodeName
  * @param childNodes Optional child nodes to append to the created node.
  * @returns An extended `DOMNode` or `RootNode` object with DOM API.
  */
-export declare function createNode(this: RootNode | null, nodeName: string, ...childNodes: ChildNodeList): Omit<DOMNode, "tagName" | "attributes"> | RootNode;
+export declare function createNode(
+  this: RootNode | null,
+  nodeName: string,
+  ...childNodes: ChildNodeList
+): Omit<DOMNode, "tagName" | "attributes"> | RootNode;
 /**
  * Creates a new `Element` like node
  * @param this The RootNode instance
@@ -25,7 +41,12 @@ export declare function createNode(this: RootNode | null, nodeName: string, ...c
  * @param args Additional child nodes
  * @returns New element node
  */
-export declare function createElement(this: RootNode, tagName: TagNames, first?: NodeLikeAttributes | MaybeChildNode, ...args: MaybeChildNode[]): DOMNode;
+export declare function createElement(
+  this: RootNode,
+  tagName: TagNames,
+  first?: NodeLikeAttributes | MaybeChildNode,
+  ...args: MaybeChildNode[]
+): DOMNode;
 /**
  * Creates a new `Document` like root node.
  *

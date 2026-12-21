@@ -1,5 +1,5 @@
 // dom-parser.ts
-import { createBasicNode, createDocument, createElement } from "./prototype";
+import { createBasicNode, createDocument, createElement } from "./prototype.ts";
 import type {
   ChildNode,
   DOMNode,

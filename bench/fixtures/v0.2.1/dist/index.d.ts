@@ -1,4 +1,34 @@
-import { C as TagAttr, D as TextOrComment, E as TextNode, O as TextToken, S as SelectorPart, T as TextLike, _ as NodeLike, a as CommentLike, b as RootLike, c as DOMNodeAttributes, d as ElementAPI, f as GetAttributesOptions, g as NodeAPI, h as MaybeChildNode, i as ChildNodeList, k as TokenizerOptions, l as DomParserOptions, m as MatchFunction, n as ChildLike, o as CommentNode, p as HTMLToken, r as ChildNode, s as DOMNode, t as ChildElementList, u as DomParserResult, v as NodeLikeAttributes, w as TagNames, x as RootNode, y as ParseResult } from "./types-ByAIX5sz.js";
+import {
+  C as TagAttr,
+  D as TextOrComment,
+  E as TextNode,
+  O as TextToken,
+  S as SelectorPart,
+  T as TextLike,
+  _ as NodeLike,
+  a as CommentLike,
+  b as RootLike,
+  c as DOMNodeAttributes,
+  d as ElementAPI,
+  f as GetAttributesOptions,
+  g as NodeAPI,
+  h as MaybeChildNode,
+  i as ChildNodeList,
+  k as TokenizerOptions,
+  l as DomParserOptions,
+  m as MatchFunction,
+  n as ChildLike,
+  o as CommentNode,
+  p as HTMLToken,
+  r as ChildNode,
+  s as DOMNode,
+  t as ChildElementList,
+  u as DomParserResult,
+  v as NodeLikeAttributes,
+  w as TagNames,
+  x as RootNode,
+  y as ParseResult,
+} from "./types-ByAIX5sz.js";
 import { createBasicNode, createDocument, createElement, createNode } from "./dom.js";
 import { Parser } from "./parser.js";
 import { DomParser } from "./dom-parser.js";
@@ -17,7 +47,10 @@ export declare const getBaseAttributes: (token: string) => NodeLikeAttributes;
  * @param config an optional set of options
  * @returns the attributes object
  */
-export declare const getAttributes: (tagStr: string, config?: Partial<GetAttributesOptions>) => NodeLikeAttributes;
+export declare const getAttributes: (
+  tagStr: string,
+  config?: Partial<GetAttributesOptions>,
+) => NodeLikeAttributes;
 /**
  * Converts a string to lowercase.
  * @param str The string to convert.
@@ -72,7 +105,10 @@ export declare const charCodeAt: (str: string, index: number) => number;
  * @param props An object where keys are property names and values are property descriptors.
  * @returns The object after defining the properties.
  */
-export declare const defineProperties: <T extends Record<string, unknown>>(obj: T, props: Record<PropertyKey, PropertyDescriptor>) => T;
+export declare const defineProperties: <T extends Record<string, unknown>>(
+  obj: T,
+  props: Record<PropertyKey, PropertyDescriptor>,
+) => T;
 /**
  * Checks if a node is an object.
  * @param node The object to check.
@@ -84,7 +120,9 @@ export declare const isObj: (node: unknown) => node is object;
  * @param node The object to check.
  * @returns `true` if the node is an object, `false` otherwise.
  */
-export declare const isRoot: (node: RootLike | RootNode | ChildLike | ChildNode) => node is RootLike | RootNode;
+export declare const isRoot: (
+  node: RootLike | RootNode | ChildLike | ChildNode,
+) => node is RootLike | RootNode;
 /**
  * Checks if a node is a tag node (`NodeLike` or `DOMNode`).
  * @param node The node to check.
@@ -98,7 +136,9 @@ export declare const isTag: (node: ChildLike | ChildNode) => node is NodeLike | 
  * @param node The node to check.
  * @returns `true` if the node is a tag node, `false` otherwise.
  */
-export declare const isNode: (node: ChildLike | ChildNode | NodeLikeAttributes | string | number) => node is ChildLike | NodeLike | DOMNode;
+export declare const isNode: (
+  node: ChildLike | ChildNode | NodeLikeAttributes | string | number,
+) => node is ChildLike | NodeLike | DOMNode;
 /**
  * Checks if a value is a primitive (number or string).
  * @param val The value to check.
@@ -152,4 +192,40 @@ export declare const selectorCache: SelectorCacheMap;
  */
 export declare const matchesSelector: (node: DOMNode, selector: string) => boolean;
 export declare const version: string;
-export { type ChildElementList, type ChildLike, type ChildNode, type ChildNodeList, type CommentLike, type CommentNode, type DOMNode, type DOMNodeAttributes, DomParser, type DomParserOptions, type DomParserResult, type ElementAPI, type GetAttributesOptions, type HTMLToken, type MatchFunction, type MaybeChildNode, type NodeAPI, type NodeLike, type NodeLikeAttributes, type ParseResult, Parser, type RootLike, type RootNode, type SelectorPart, type TagAttr, type TagNames, type TextLike, type TextNode, type TextOrComment, type TextToken, type TokenizerOptions, createBasicNode, createDocument, createElement, createNode };
+export {
+  type ChildElementList,
+  type ChildLike,
+  type ChildNode,
+  type ChildNodeList,
+  type CommentLike,
+  type CommentNode,
+  type DOMNode,
+  type DOMNodeAttributes,
+  DomParser,
+  type DomParserOptions,
+  type DomParserResult,
+  type ElementAPI,
+  type GetAttributesOptions,
+  type HTMLToken,
+  type MatchFunction,
+  type MaybeChildNode,
+  type NodeAPI,
+  type NodeLike,
+  type NodeLikeAttributes,
+  type ParseResult,
+  Parser,
+  type RootLike,
+  type RootNode,
+  type SelectorPart,
+  type TagAttr,
+  type TagNames,
+  type TextLike,
+  type TextNode,
+  type TextOrComment,
+  type TextToken,
+  type TokenizerOptions,
+  createBasicNode,
+  createDocument,
+  createElement,
+  createNode,
+};

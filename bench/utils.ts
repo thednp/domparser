@@ -107,15 +107,15 @@ export function benchSerialize(
   }
 
   // warmup
-  void doc.documentElement.innerHTML;
-  void doc.documentElement.outerHTML;
-  void doc.documentElement.textContent;
+  doc.documentElement.innerHTML;
+  doc.documentElement.outerHTML;
+  doc.documentElement.textContent;
 
   const start = performance.now();
   for (let i = 0; i < iterations; i++) {
-    void doc.documentElement!.innerHTML;
-    void doc.documentElement!.outerHTML;
-    void doc.documentElement!.textContent;
+    doc.documentElement!.innerHTML;
+    doc.documentElement!.outerHTML;
+    doc.documentElement!.textContent;
   }
   const elapsed = performance.now() - start;
 

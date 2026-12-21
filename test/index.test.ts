@@ -21,7 +21,7 @@ import {
   fromCharCode,
   charCodeAt,
   endsWith,
-} from "../src/index";
+} from "../src/index.ts";
 import { describe, expect, test } from "vite-plus/test";
 
 describe(`Test DOMParser`, () => {

@@ -1,8 +1,8 @@
 /*!
-* @thednp/domparser CJS v0.1.9
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
+ * @thednp/domparser CJS v0.1.9
+ * Copyright 2026 © thednp
+ * Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
+ */
 "use strict";
 
 Object.defineProperty(exports, Symbol.toStringTag, { value: "Module" });
@@ -42,10 +42,10 @@ exports.toUpperCase = require_util.toUpperCase;
 exports.tokenize = require_util.tokenize;
 exports.trim = require_util.trim;
 Object.defineProperty(exports, "version", {
-	enumerable: true,
-	get: function() {
-		return version;
-	}
+  enumerable: true,
+  get: function () {
+    return version;
+  },
 });
 
 //# sourceMappingURL=index.cjs.map

@@ -1,8 +1,8 @@
 /*!
-* @thednp/domparser ESM v0.1.9
-* Copyright 2026 © thednp
-* Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
-*/
+ * @thednp/domparser ESM v0.1.9
+ * Copyright 2026 © thednp
+ * Licensed under MIT (https://github.com/thednp/domparser/blob/master/LICENSE)
+ */
 
 //#region src/parts/types.d.ts
 type TagNames = keyof HTMLElementTagNameMap | keyof SVGElementTagNameMap;
@@ -119,22 +119,32 @@ type MaybeChildNode = ChildNode | string | number;
 /**
  * Represents the root document node
  */
-type RootNode = Omit<NodeAPI, "nodeName" | "ownerDocument"> & Omit<ElementAPI, "attributes" | "tagName" | "registerChild"> & {
-  nodeName: "#document";
-  charset?: string;
-  doctype?: string;
-  readonly all: DOMNode[];
-  readonly documentElement: DOMNode | undefined;
-  readonly head: DOMNode | undefined;
-  readonly body: DOMNode | undefined;
-  register: (node: DOMNode) => void;
-  deregister: (node: DOMNode) => void;
-  getElementById: (id: string) => DOMNode | null;
-  createElement: (tagName: string & TagNames, first?: MaybeChildNode | NodeLikeAttributes, ...childNodes: MaybeChildNode[]) => DOMNode;
-  createElementNS: (namespace: string, tagName: string & keyof SVGElementTagNameMap, first?: MaybeChildNode | NodeLikeAttributes, ...childNodes: MaybeChildNode[]) => DOMNode;
-  createComment: (value: string) => CommentNode;
-  createTextNode: (value: string) => TextNode;
-};
+type RootNode = Omit<NodeAPI, "nodeName" | "ownerDocument"> &
+  Omit<ElementAPI, "attributes" | "tagName" | "registerChild"> & {
+    nodeName: "#document";
+    charset?: string;
+    doctype?: string;
+    readonly all: DOMNode[];
+    readonly documentElement: DOMNode | undefined;
+    readonly head: DOMNode | undefined;
+    readonly body: DOMNode | undefined;
+    register: (node: DOMNode) => void;
+    deregister: (node: DOMNode) => void;
+    getElementById: (id: string) => DOMNode | null;
+    createElement: (
+      tagName: string & TagNames,
+      first?: MaybeChildNode | NodeLikeAttributes,
+      ...childNodes: MaybeChildNode[]
+    ) => DOMNode;
+    createElementNS: (
+      namespace: string,
+      tagName: string & keyof SVGElementTagNameMap,
+      first?: MaybeChildNode | NodeLikeAttributes,
+      ...childNodes: MaybeChildNode[]
+    ) => DOMNode;
+    createComment: (value: string) => CommentNode;
+    createTextNode: (value: string) => TextNode;
+  };
 /**
  * Represents a lighter root document node
  */
@@ -213,5 +223,35 @@ type GetAttributesOptions = {
  */
 type MatchFunction = (node: DOMNode) => boolean;
 //#endregion
-export { TagAttr as C, TextOrComment as D, TextNode as E, TextToken as O, SelectorPart as S, TextLike as T, NodeLike as _, CommentLike as a, RootLike as b, DOMNodeAttributes as c, ElementAPI as d, GetAttributesOptions as f, NodeAPI as g, MaybeChildNode as h, ChildNodeList as i, TokenizerOptions as k, DomParserOptions as l, MatchFunction as m, ChildLike as n, CommentNode as o, HTMLToken as p, ChildNode as r, DOMNode as s, ChildElementList as t, DomParserResult as u, NodeLikeAttributes as v, TagNames as w, RootNode as x, ParseResult as y };
+export {
+  TagAttr as C,
+  TextOrComment as D,
+  TextNode as E,
+  TextToken as O,
+  SelectorPart as S,
+  TextLike as T,
+  NodeLike as _,
+  CommentLike as a,
+  RootLike as b,
+  DOMNodeAttributes as c,
+  ElementAPI as d,
+  GetAttributesOptions as f,
+  NodeAPI as g,
+  MaybeChildNode as h,
+  ChildNodeList as i,
+  TokenizerOptions as k,
+  DomParserOptions as l,
+  MatchFunction as m,
+  ChildLike as n,
+  CommentNode as o,
+  HTMLToken as p,
+  ChildNode as r,
+  DOMNode as s,
+  ChildElementList as t,
+  DomParserResult as u,
+  NodeLikeAttributes as v,
+  TagNames as w,
+  RootNode as x,
+  ParseResult as y,
+};
 //# sourceMappingURL=types-BcwTVx5z.d.ts.map

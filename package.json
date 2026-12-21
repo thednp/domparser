@@ -17,51 +17,43 @@
     "type": "git",
     "url": "git+https://github.com/thednp/domparser.git"
   },
+  "source": "./src/index.ts",
   "files": [
     "dist",
     "README.md",
+    "LICENSE",
     "AGENTS.md",
     "CLAUDE.md",
+    "CHANGELOG.md",
     "llms.txt",
-    "LICENSE",
     "package.json"
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.js",
+  "main": "./dist/index.mjs",
+  "module": "./dist/index.mjs",
   "browser": "./dist/index.js",
-  "types": "./dist/index.d.cts",
+  "types": "./dist/index.d.mts",
   "exports": {
     ".": {
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
-    },
-    "./dom": {
-      "import": "./dist/dom.js",
-      "require": "./dist/dom.cjs"
-    },
-    "./dom-parser": {
-      "import": "./dist/dom-parser.js",
-      "require": "./dist/dom-parser.cjs"
-    },
-    "./parser": {
-      "import": "./dist/parser.js",
-      "require": "./dist/parser.cjs"
-    },
-    "./package.json": "./package.json"
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs",
+      "default": "./dist/index.mjs"
+    }
   },
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
   "scripts": {
+    "prepare": "vp config",
     "pre-test": "vpr clean-coverage",
+    "clean-coverage": "rm -rf coverage .nyc_output",
+    "test": "vpr pre-test && vp test",
+    "test:watch": "vpr pre-test && vp test watch",
+    "build": "vp pack",
+    "prepublishOnly": "vp up --latest && vpr build && vp check --fix",
     "dev": "vp dev docs --port 3000",
-    "test": "vpr pre-test && vp test --run --browser.headless",
-    "test:watch": "vpr pre-test && vp test --browser.headless",
-    "clean-coverage": "rm -rf coverage .nyc_output .coverage",
-    "build": "vp pack && vpr build:docs",
     "build:docs": "cp -R dist/. docs/dist/",
     "bench": "vpr bench:parse && vpr bench:query && vpr bench:serialize && vpr bench:memory && vpr bench:compare",
     "bench:parse": "vpx bench/parse.bench.ts",
@@ -72,16 +64,14 @@
     "bench:compare": "vpr bench:compare-parse && vpr bench:compare-selectors && vpr bench:update-readme",
     "bench:compare-parse": "vpx bench/compare-parse.bench.ts",
     "bench:compare-selectors": "vpx bench/compare-selectors.bench.ts",
-    "bench:update-readme": "vpx bench/update-readme.ts",
-    "prepublishOnly": "vp up --latest && vpr build && vp check --fix",
-    "prepare": "vp config"
+    "bench:update-readme": "vpx bench/update-readme.ts"
   },
   "devDependencies": {
     "@types/jsdom": "^30.0.0",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "@vitest/coverage-istanbul": "catalog:",
-    "jsdom": "^31.0.1",
-    "typescript": "^7.0.2",
+    "jsdom": "^31.3.0",
+    "typescript": "7.1.0-beta",
     "vite-plus": "catalog:"
   },
   "commonjs": "./dist/index.cjs"
