@@ -1791,7 +1791,7 @@ const DomParser = (config) => {
 	} };
 };
 // src/index.ts
-const version = "0.3.2";
+const version = "0.3.3";
 export { ATTR_REGEX, DOM_ERROR, DomParser, Parser, charCodeAt, createBasicNode, createDocument, createElement, createNode, decodeEntities, defineProperties, defineProperty, endsWith, escape, fromCharCode, getAttributes, getBaseAttributes, getTagCase, getTagName, isNode, isObj, isPrimitive, isRoot, isTag, matchesSelector, selectorCache, selfClosingTags, startsWith, toLowerCase, toUpperCase, tokenize, trim, version };
 
 //# sourceMappingURL=index.mjs.map

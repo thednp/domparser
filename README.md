@@ -20,14 +20,14 @@ Unlike alternatives such as [jsdom](https://github.com/jsdom/jsdom) or [cheerio]
 HTML Parsing Performance (1000 runs average) (HTML 2132 characters)
 
 Parser      █ 0.021ms
-htmlparser2 █ 0.042ms
-DomParser   █ 0.051ms
-cheerio     ██ 0.130ms
-jsdom       ██████████████████████████████████████████████████ 4.00ms
+htmlparser2 █ 0.046ms
+DomParser   █ 0.050ms
+cheerio     ██ 0.129ms
+jsdom       ██████████████████████████████████████████████████ 3.89ms
 
-0ms                      2.00ms                   4.00ms
+0ms                      1.94ms                   3.89ms
 
-Generated on 2026-12-30 08:28:44 UTC
+Generated on 2026-12-30 15:53:32 UTC
 ```
 
 <!-- jsdom-benchmark:parse:end -->
@@ -39,14 +39,14 @@ Generated on 2026-12-30 08:28:44 UTC
 ```
 Query Performance (1000 runs average, per query call of 13 paragraphs)
 
-DomParser   ███ 0.622µs
-htmlparser2 ██████████████████████████ 4.83µs
-jsdom       ███████████████████████████████████████████ 8.05µs
-cheerio     ██████████████████████████████████████████████████ 9.40µs
+DomParser   ███ 0.612µs
+htmlparser2 ████████████████████████ 4.31µs
+jsdom       ██████████████████████████████████████████████ 8.33µs
+cheerio     ██████████████████████████████████████████████████ 9.02µs
 
-0µs                      4.70µs                   9.40µs
+0µs                      4.51µs                   9.02µs
 
-Generated on 2026-12-30 08:28:44 UTC
+Generated on 2026-12-30 15:53:32 UTC
 ```
 
 <!-- jsdom-benchmark:query:end -->

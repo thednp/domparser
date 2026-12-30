@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [0.3.3] - 2026-12-30
+
+### Changed
+
+- **Faster queries** — `querySelector` and `querySelectorAll` resolve the cached matcher once per query instead of once per node, the steady state query cost drops by about a quarter (the 13 paragraph query of the benchmark document went from ~0.45µs to ~0.35µs). No API change, all selector results are identical.
+- **Honest comparison benchmarks** — the query phase of the jsdom/htmlparser2/cheerio comparison now runs before the allocation heavy parse phase and takes the best of three averages with 1000 warmup runs, so GC pauses and JIT tier-up no longer distort the microsecond scale windows. `htmlparser2` and `cheerio` joined the comparison, its v0.1.x and v0.2.1 entries were dropped (the parse, query, serialize and memory benches still compare against `v0.1.9` and `v0.2.1`, loaded from npm instead of the removed vendored copies).
+- **Bench dependencies moved** — the bench carries its own dependencies in `bench/package.json` (`jsdom`, `htmlparser2`, `css-select`, `cheerio` and the two comparison builds), they are removed from the root `package.json`.
+
+### Fixed
+
+- The tokenizer comparison and the versioned bench loaders load the current build from the ESM output again, they still pointed at the CJS build that the ESM only packaging removed.
+- The deprecated `whatwg-encoding` no longer enters the development dependency tree, a workspace override pins `encoding-sniffer` to the 1.x line that uses `@exodus/bytes`.
+
+### Documentation
+
+- New **Security & Sanitization** section in the README with the threat model, per use case risk levels and resource limits, a `SECURITY.md` with the reporting policy and the security model summary in `llms.txt`.
+
 ## [0.3.2] - 2026-12-10
 
 ### Fixed
@@ -215,7 +232,11 @@ Performance on the benchmark fixtures vs `v0.1.9`: `Parser` ~2.6–3.9× faster,
 - `filterTags` and `filterAttrs` options for XSS sanitization.
 - `onNodeCallback` for custom node processing.
 
-[Unreleased]: https://github.com/thednp/domparser/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/thednp/domparser/compare/0.3.3...HEAD
+[0.3.3]: https://github.com/thednp/domparser/compare/0.3.2...0.3.3
+[0.3.2]: https://github.com/thednp/domparser/compare/0.3.1...0.3.2
+[0.3.1]: https://github.com/thednp/domparser/compare/0.3.0...0.3.1
+[0.3.0]: https://github.com/thednp/domparser/compare/v0.2.1...0.3.0
 [0.2.1]: https://github.com/thednp/domparser/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/thednp/domparser/compare/v0.1.9...v0.2.0
 [0.1.10]: https://github.com/thednp/domparser/compare/v0.1.9...v0.1.10
