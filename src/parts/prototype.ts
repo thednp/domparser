@@ -1,6 +1,6 @@
 // prototype.ts
 import { trim } from "./util.ts";
-import { matchesSelector } from "./selectors.ts";
+import { matchesSelector, selectorCache } from "./selectors.ts";
 import {
   defineProperties,
   defineProperty,
@@ -405,11 +405,13 @@ function replaceChildren(this: DOMNode | RootNode, ...newChildren: DOMNode[]) {
 }
 
 function querySelector(this: DOMNode | RootNode, selector: string) {
-  return queryAll(this).find((n) => n.matches(selector)) ?? null;
+  const match = selectorCache.getMatchFunction(selector);
+  return queryAll(this).find((n) => match(n)) ?? null;
 }
 
 function querySelectorAll(this: DOMNode | RootNode, selector: string) {
-  return queryAll(this).filter((n) => n.matches(selector));
+  const match = selectorCache.getMatchFunction(selector);
+  return queryAll(this).filter((n) => match(n));
 }
 
 function getElementsByTagName(this: DOMNode | RootNode, tagName: string) {

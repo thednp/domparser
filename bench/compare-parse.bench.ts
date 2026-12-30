@@ -1,7 +1,11 @@
 // compare-parse.bench.ts
 /**
- * Compares the current `Parser`/`DomParser`, their v0.2.1 and v0.1.x
- * counterparts, and `jsdom` for parsing and querying.
+ * Compares the current `Parser`/`DomParser` against `jsdom`,
+ * `htmlparser2` and `cheerio` for parsing and querying.
+ * `htmlparser2` is queried through `css-select`, the query engine of its
+ * ecosystem, and `cheerio` through its own selector API. None of the
+ * third-party parsers is part of the generation benchmark: they are parsers
+ * without a document creation API.
  *
  * ```bash
  * node --experimental-strip-types bench/compare-parse.bench.ts
@@ -10,27 +14,20 @@
  * The README benchmark blocks can be regenerated with
  * `bench/update-readme.ts`.
  */
+import { selectAll } from "css-select";
 import { JSDOM } from "jsdom";
+import * as cheerio from "cheerio";
+import * as htmlparser2 from "htmlparser2";
 import { readFileSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DomParser, Parser } from "../dist/index.js";
-
-const requireV01 = createRequire(import.meta.url);
-const v01 = requireV01("./fixtures/v0.1-latest/dist/index.cjs") as {
-  Parser: () => { parseFromString(source: string): { root: Doc } };
-  DomParser: () => { parseFromString(source: string): { root: Doc } };
-};
-const v021 = requireV01("./fixtures/v0.2.1/dist/index.cjs") as {
-  Parser: () => { parseFromString(source: string): { root: Doc } };
-  DomParser: () => { parseFromString(source: string): { root: Doc } };
-};
+import { DomParser, Parser } from "../dist/index.mjs";
 
 export const RUNS = 1000;
 const WARMUPS = 100;
 export const QUERY_RUNS = 1000;
-const QUERY_WARMUPS = 200;
+const QUERY_WARMUPS = 1000;
+const QUERY_ATTEMPTS = 3;
 const GENERATE_RUNS = 50;
 const GENERATE_DIVS = 200;
 const BAR_WIDTH = 50;
@@ -86,11 +83,9 @@ type Doc = any;
 
 const parseParser = (): Doc => Parser().parseFromString(html).root;
 const parseDomParser = (): Doc => DomParser().parseFromString(html).root;
-const parseV021Parser = (): Doc => v021.Parser().parseFromString(html).root;
-const parseV021DomParser = (): Doc => v021.DomParser().parseFromString(html).root;
-const parseV01Parser = (): Doc => v01.Parser().parseFromString(html).root;
-const parseV01DomParser = (): Doc => v01.DomParser().parseFromString(html).root;
 const parseJsdom = (): Doc => new JSDOM(html).window.document;
+const parseHtmlparser2 = (): Doc => htmlparser2.parseDocument(html);
+const parseCheerio = (): Doc => cheerio.load(html);
 
 function average(fn: () => void, runs = RUNS, warmups = WARMUPS): number {
   for (let i = 0; i < warmups; i++) fn();
@@ -103,6 +98,18 @@ function benchmarkQuery(doc: Doc): void {
   Array.from(doc.querySelectorAll("p"));
 }
 
+function benchmarkQueryHtmlparser2(doc: Doc): void {
+  Array.from(selectAll("p", doc));
+}
+
+function benchmarkQueryCheerio(doc: Doc): void {
+  Array.from(doc("p"));
+}
+
+function queryAllParagraphs(doc: Doc): number {
+  return doc.querySelectorAll("p").length;
+}
+
 function benchmarkGenerate(doc: Doc, generator: Doc["createElement"]): void {
   const section = doc.querySelector("section");
   for (let i = 0; i < GENERATE_DIVS; i++) {
@@ -110,51 +117,56 @@ function benchmarkGenerate(doc: Doc, generator: Doc["createElement"]): void {
   }
 }
 
+// The query measurements run first and take the best of three averages:
+// the parse benchmarks allocate megabytes of garbage (a thousand jsdom
+// parses alone), the GC pauses of that phase would land inside the
+// microsecond scale query windows if they ran before it.
 export function runBenchmarks(): BenchmarkResults {
-  const parse: Measurement[] = [
-    { label: "Parser", value: average(() => parseParser()) },
-    { label: "DomParser", value: average(() => parseDomParser()) },
-    { label: "Parser (0.2.1)", value: average(() => parseV021Parser()) },
-    { label: "DomParser (0.2.1)", value: average(() => parseV021DomParser()) },
-    { label: "Parser (0.1.x)", value: average(() => parseV01Parser()) },
-    { label: "DomParser (0.1.x)", value: average(() => parseV01DomParser()) },
-    { label: "jsdom", value: average(() => parseJsdom()) },
-  ];
-
   const domParserDoc = parseDomParser();
-  const v021DomParserDoc = parseV021DomParser();
-  const v01DomParserDoc = parseV01DomParser();
   const jsdomDoc = parseJsdom();
+  const htmlparser2Doc = parseHtmlparser2();
+  const cheerioDoc = parseCheerio();
+
+  const bestQuery = (measure: () => void): number => {
+    let best = Number.POSITIVE_INFINITY;
+    for (let i = 0; i < QUERY_ATTEMPTS; i++) {
+      best = Math.min(best, average(measure, QUERY_RUNS, QUERY_WARMUPS));
+    }
+    return best;
+  };
 
   const query: Measurement[] = [
     {
       label: "DomParser",
-      value: average(() => benchmarkQuery(domParserDoc), QUERY_RUNS, QUERY_WARMUPS),
-    },
-    {
-      label: "DomParser (0.2.1)",
-      value: average(() => benchmarkQuery(v021DomParserDoc), QUERY_RUNS, QUERY_WARMUPS),
-    },
-    {
-      label: "DomParser (0.1.x)",
-      value: average(() => benchmarkQuery(v01DomParserDoc), QUERY_RUNS, QUERY_WARMUPS),
+      value: bestQuery(() => benchmarkQuery(domParserDoc)),
     },
     {
       label: "jsdom",
-      value: average(() => benchmarkQuery(jsdomDoc), QUERY_RUNS, QUERY_WARMUPS),
+      value: bestQuery(() => benchmarkQuery(jsdomDoc)),
+    },
+    {
+      label: "htmlparser2",
+      value: bestQuery(() => benchmarkQueryHtmlparser2(htmlparser2Doc)),
+    },
+    {
+      label: "cheerio",
+      value: bestQuery(() => benchmarkQueryCheerio(cheerioDoc)),
     },
   ];
 
+  const parse: Measurement[] = [
+    { label: "Parser", value: average(() => parseParser()) },
+    { label: "DomParser", value: average(() => parseDomParser()) },
+    { label: "jsdom", value: average(() => parseJsdom()) },
+    { label: "htmlparser2", value: average(() => parseHtmlparser2()) },
+    { label: "cheerio", value: average(() => parseCheerio()) },
+  ];
+
   const domParserDocs = Array.from({ length: GENERATE_RUNS }, () => parseDomParser());
-  const v021DomParserDocs = Array.from({ length: GENERATE_RUNS }, () => parseV021DomParser());
   const jsdomDocs = Array.from({ length: GENERATE_RUNS }, () => parseJsdom());
   const startDomParser = performance.now();
   for (const doc of domParserDocs) benchmarkGenerate(doc, doc.createElement.bind(doc));
   const domParserGenerate = (performance.now() - startDomParser) / GENERATE_RUNS;
-
-  const startV021DomParser = performance.now();
-  for (const doc of v021DomParserDocs) benchmarkGenerate(doc, doc.createElement.bind(doc));
-  const v021DomParserGenerate = (performance.now() - startV021DomParser) / GENERATE_RUNS;
 
   const startJsdom = performance.now();
   for (const doc of jsdomDocs) benchmarkGenerate(doc, doc.createElement.bind(doc));
@@ -162,13 +174,12 @@ export function runBenchmarks(): BenchmarkResults {
 
   const generate: Measurement[] = [
     { label: "DomParser", value: domParserGenerate },
-    { label: "DomParser (0.2.1)", value: v021DomParserGenerate },
     { label: "jsdom", value: jsdomGenerate },
   ];
 
   return {
     htmlLength: html.length,
-    paragraphs: domParserDoc.querySelectorAll("p").length,
+    paragraphs: queryAllParagraphs(domParserDoc),
     parse,
     query,
     generate,
@@ -254,7 +265,7 @@ export function updateReadme(results: BenchmarkResults): void {
     results.parse,
   );
   const queryBlock = renderChart(
-    `Query Performance (${QUERY_RUNS} runs average, per querySelectorAll call of ${results.paragraphs} paragraphs)`,
+    `Query Performance (${QUERY_RUNS} runs average, per query call of ${results.paragraphs} paragraphs)`,
     results.query,
     "µs",
   );
@@ -278,7 +289,7 @@ export function printResults(results: BenchmarkResults): void {
   const labelWidth = (values: Measurement[]): number =>
     Math.max(...values.map((item) => item.label.length));
 
-  console.log(`\nJSDOM comparison (${RUNS} runs average)\n`);
+  console.log(`\nJSDOM/htmlparser2/cheerio comparison (${RUNS} runs average)\n`);
   console.log(`HTML markup: ${results.htmlLength} characters`);
   console.log(`Paragraphs found: ${results.paragraphs}\n`);
 
@@ -289,7 +300,7 @@ export function printResults(results: BenchmarkResults): void {
     console.log(`  ${item.label.padEnd(parseWidth)} ${formatValue(item.value)}ms${ratio}`);
   }
 
-  console.log(`\nQuerying ${results.paragraphs} paragraphs (per querySelectorAll call):`);
+  console.log(`\nQuerying ${results.paragraphs} paragraphs (per query call):`);
   const queryWidth = labelWidth(results.query);
   for (const item of results.query) {
     const ratio = item.label === "jsdom" ? "" : ` (${speedup(results.query, item.label)})`;

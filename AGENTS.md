@@ -25,34 +25,32 @@ src/
 test/
   index.test.ts     — All tests (single file, 100% coverage)
 bench/
-  compare-parse.bench.ts    — Parser/DomParser vs jsdom comparison
+  compare-parse.bench.ts    — Parser/DomParser vs jsdom, htmlparser2 and cheerio comparison
   compare-selectors.bench.ts — selector cache benchmark
-  update-readme.ts          — regenerates jsdom blocks in README.md
-  fixtures/
-    *.html                  — parse/query/serialize/memory fixtures
-    v0.1-latest/            — vendored v0.1.x release for comparison
-    v0.2.1/                 — vendored v0.2.1 release for comparison (excluded from fmt in vite.config.ts)
+  update-readme.ts          — regenerates the jsdom/htmlparser2/cheerio blocks in README.md
+  package.json              — bench-only dependencies (jsdom, htmlparser2, css-select, cheerio, the v0.1.9/v0.2.1 comparison builds)
+  fixtures/*.html   — parse/query/serialize/memory fixtures
   *.bench.ts        — parse / query / serialize / memory benchmarks
-  tokenize-compare  — tokenizer output diff vs v0.1.x and v0.2.1
+  tokenize-compare.mjs — tokenizer output diff vs v0.1.9 and v0.2.1 (loaded from npm via bench/package.json)
 ```
 
 ## Build & Test Commands
 
 ```bash
-pnpm test           # Run tests (vitest, headless browser)
-pnpm build          # Build the library with vp pack (ESM + CJS)
+pnpm test           # Run tests (vitest, node environment)
+pnpm build          # Build the library with vp pack (IIFE + ESM)
 pnpm dev            # Serve demo on port 3000
 pnpm bench          # Run all benchmarks (parse, query, serialize, memory)
-pnpm bench:compare-parse    # Compare Parser/DomParser against jsdom
+pnpm bench:compare-parse    # Compare Parser/DomParser against jsdom, htmlparser2 and cheerio
 pnpm bench:compare-selectors # Compare cached vs uncached selector queries
-pnpm bench:update-readme # Refresh the jsdom benchmark blocks in README.md
+pnpm bench:update-readme # Refresh the jsdom/htmlparser2/cheerio benchmark blocks in README.md
 ```
 
 **Always run `pnpm test && vp check` before committing.** `vp check` runs the formatter, the linter and the type check.
 
 ## Code Conventions
 
-- **No comments** — Code has JSDoc on public APIs but inline comments are stripped by `vite-plugin-strip-comments` during build.
+- **No inline comments** — JSDoc on public APIs only. The IIFE bundle strips all comments, the ESM build keeps JSDoc and legal comments.
 - **No classes** — Everything uses factory functions (`Parser()`, `DomParser()`, `createNode()`) with closures and `Object.defineProperties`.
 - **Character codes** — Tokenizer uses `charCodeAt()` and numeric comparisons (e.g., `60` for `<`, `62` for `>`) instead of string comparisons.
 - **Chunking** — Tokenizer processes HTML in 64KB chunks to prevent memory overload.
@@ -114,7 +112,7 @@ The tokenizer keeps three states that decide how a character is read:
 ## Testing
 
 - Single test file: `test/index.test.ts`
-- Framework: Vitest with browser mode (headless)
+- Framework: Vitest, node environment (run through `vp test`)
 - Coverage: Istanbul, 100% statements/branches/functions/lines target
 - All tests run against both `Parser` and `DomParser`
 - Edge cases include malformed HTML, self-closing tags, CDATA, comments, script/style content limits
@@ -127,7 +125,7 @@ Key devDependencies:
 
 - `vite-plus` — Toolchain (VP): lint, format, test, pack
 - `typescript` — Type checking
-- `jsdom` — Used in benchmarks for comparison
+- `jsdom`, `htmlparser2`, `css-select`, `cheerio` — Used in the bench comparison (carried in `bench/package.json`)
 
 ## Common Pitfalls
 
@@ -143,7 +141,7 @@ Key devDependencies:
 
 Run this checklist before every release / publish:
 
-1. **No `istanbul ignore` comments in `/dist` js files** — Grep `dist/**/*.js` and `dist/**/*.cjs` for `istanbul ignore` / `@preserve` markers. Build output must be clean of coverage directives.
+1. **No `istanbul ignore` comments in `/dist` js files** — Grep `dist/**/*.js` and `dist/**/*.mjs` for `istanbul ignore` / `@preserve` markers. Build output must be clean of coverage directives.
 2. **Docs sync** — `wiki/` folder (if any), `README.md`, `AGENTS.md`, and `llms.txt` are all up to date with the current implementation. Confirm examples, API signatures, and feature lists match source.
 3. **package.json** — Version bumped (semver) and all dependencies / devDependencies are current. `prepublishOnly` runs `vp up --latest && vpr build && vp check --fix`.
 4. **Tests pass with 100% coverage** — `pnpm test` exits clean and Istanbul reports 100% statements / branches / functions / lines.

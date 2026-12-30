@@ -1046,10 +1046,12 @@ function replaceChildren(...newChildren) {
 	this.append(...newChildren);
 }
 function querySelector(selector) {
-	return queryAll(this).find((n) => n.matches(selector)) ?? null;
+	const match = selectorCache.getMatchFunction(selector);
+	return queryAll(this).find((n) => match(n)) ?? null;
 }
 function querySelectorAll(selector) {
-	return queryAll(this).filter((n) => n.matches(selector));
+	const match = selectorCache.getMatchFunction(selector);
+	return queryAll(this).filter((n) => match(n));
 }
 function getElementsByTagName(tagName) {
 	const all = queryAll(this);

@@ -6,7 +6,7 @@
  * node --experimental-strip-types bench/compare-selectors.bench.ts
  * ```
  */
-import { DomParser, selectorCache } from "../dist/index.js";
+import { DomParser, selectorCache } from "../dist/index.mjs";
 
 const ITEMS = 1000;
 const RUNS = 1000;

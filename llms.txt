@@ -31,12 +31,12 @@ Security model: parsing is inert (no script execution, no network, no live DOM),
 - [Query benchmark](https://github.com/thednp/domparser/blob/master/bench/query.bench.ts): querySelector/querySelectorAll throughput across common selectors
 - [Serialization benchmark](https://github.com/thednp/domparser/blob/master/bench/serialize.bench.ts): innerHTML/outerHTML/textContent throughput
 - [Memory benchmark](https://github.com/thednp/domparser/blob/master/bench/memory.bench.ts): Heap delta after parsing (run with --expose-gc)
-- [Tokenizer output comparison](https://github.com/thednp/domparser/blob/master/bench/tokenize-compare.cjs): Verifies current tokenizer output matches v0.1.x
-- [JSDOM comparison benchmark](https://github.com/thednp/domparser/blob/master/bench/compare-parse.bench.ts): Compares Parser, DomParser, and jsdom for parsing, querying, and generation
-- [README benchmark updater](https://github.com/thednp/domparser/blob/master/bench/update-readme.ts): Regenerates the jsdom benchmark blocks in README.md
+- [Tokenizer output comparison](https://github.com/thednp/domparser/blob/master/bench/tokenize-compare.mjs): Verifies current tokenizer output matches v0.1.x and v0.2.1
+- [JSDOM/htmlparser2/cheerio comparison benchmark](https://github.com/thednp/domparser/blob/master/bench/compare-parse.bench.ts): Compares Parser, DomParser, jsdom, htmlparser2 and cheerio for parsing and querying (the third-party parsers have no comparable DOM generation API)
+- [README benchmark updater](https://github.com/thednp/domparser/blob/master/bench/update-readme.ts): Regenerates the jsdom/htmlparser2 benchmark blocks in README.md
 
 ## Optional
 
-- [Benchmark](https://github.com/thednp/domparser/blob/master/bench/compare-parse.bench.ts): Performance comparison against jsdom
+- [Benchmark](https://github.com/thednp/domparser/blob/master/bench/compare-parse.bench.ts): Performance comparison against jsdom, htmlparser2 and cheerio
 - [npm](https://www.npmjs.com/package/@thednp/domparser): Package registry
 - [GitHub](https://github.com/thednp/domparser): Repository and issues

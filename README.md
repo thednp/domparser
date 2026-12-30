@@ -10,7 +10,7 @@ At just ~2.1kB gzipped, the core parser is perfect for both server and client-si
 
 While not a direct replacement for the browser's native DOMParser, its modular architecture makes it versatile for various use cases. The library also includes a powerful DOM creation API that improves upon the native `Document` interface, offering a more intuitive and efficient way to build DOM trees programmatically.
 
-Unlike alternatives such as [jsdom](https://github.com/jsdom/jsdom) or [cheerio](https://cheerio.js.org) that attempt to replicate the entire DOM specification, this library focuses on essential DOM features, resulting in significantly better performance and memory efficiency. In the [compare-parse.bench.ts](https://github.com/thednp/domparser/blob/master/bench/compare-parse.bench.ts) file we're comparing **Parser** and **DomParser** against **jsdom**, here are some results:
+Unlike alternatives such as [jsdom](https://github.com/jsdom/jsdom) or [cheerio](https://cheerio.js.org) that attempt to replicate the entire DOM specification, this library focuses on essential DOM features, resulting in significantly better performance and memory efficiency. In the [compare-parse.bench.ts](https://github.com/thednp/domparser/blob/master/bench/compare-parse.bench.ts) file we're comparing **Parser** and **DomParser** against **jsdom**, **htmlparser2** (queried with `css-select`) and **cheerio**, here are some results:
 
 <!-- jsdom-benchmark:parse:start -->
 
@@ -19,17 +19,15 @@ Unlike alternatives such as [jsdom](https://github.com/jsdom/jsdom) or [cheerio]
 ```
 HTML Parsing Performance (1000 runs average) (HTML 2132 characters)
 
-Parser            █ 0.021ms
-DomParser         █ 0.051ms
-Parser (0.2.1)    █ 0.071ms
-Parser (0.1.x)    █ 0.084ms
-DomParser (0.2.1) ████ 0.368ms
-DomParser (0.1.x) ████ 0.381ms
-jsdom             ██████████████████████████████████████████████████ 4.94ms
+Parser      █ 0.021ms
+htmlparser2 █ 0.042ms
+DomParser   █ 0.051ms
+cheerio     ██ 0.130ms
+jsdom       ██████████████████████████████████████████████████ 4.00ms
 
-0ms                      2.47ms                   4.94ms
+0ms                      2.00ms                   4.00ms
 
-Generated on 2026-12-10 00:08:00 UTC
+Generated on 2026-12-30 08:28:44 UTC
 ```
 
 <!-- jsdom-benchmark:parse:end -->
@@ -39,16 +37,16 @@ Generated on 2026-12-10 00:08:00 UTC
 ### Query Benchmarks
 
 ```
-Query Performance (1000 runs average, per querySelectorAll call of 13 paragraphs)
+Query Performance (1000 runs average, per query call of 13 paragraphs)
 
-DomParser         ███████████ 2.54µs
-DomParser (0.2.1) ████████████ 2.75µs
-DomParser (0.1.x) ████████████████████████████████████████████████ 11.3µs
-jsdom             ██████████████████████████████████████████████████ 11.7µs
+DomParser   ███ 0.622µs
+htmlparser2 ██████████████████████████ 4.83µs
+jsdom       ███████████████████████████████████████████ 8.05µs
+cheerio     ██████████████████████████████████████████████████ 9.40µs
 
-0µs                      5.84µs                   11.7µs
+0µs                      4.70µs                   9.40µs
 
-Generated on 2026-12-10 00:08:00 UTC
+Generated on 2026-12-30 08:28:44 UTC
 ```
 
 <!-- jsdom-benchmark:query:end -->
@@ -56,7 +54,7 @@ Generated on 2026-12-10 00:08:00 UTC
 > ℹ️ **Note**: _these results come from NodeJS v26.14.0, your results may vary._
 
 ```bash
-pnpm bench:compare    # compare Parser/DomParser against jsdom
+pnpm bench:compare    # compare Parser/DomParser against jsdom, htmlparser2 and cheerio
 ```
 
 ### Performance: 0.1.x → 0.3

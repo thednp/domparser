@@ -1,0 +1,17 @@
+{
+  "name": "@thednp/domparser-bench",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@thednp/domparser-0.1.9": "npm:@thednp/domparser@0.1.9",
+    "@thednp/domparser-0.2.1": "npm:@thednp/domparser@0.2.1",
+    "cheerio": "^1.0.0",
+    "css-select": "^7.0.0",
+    "htmlparser2": "^12.0.0",
+    "jsdom": "^31.3.0"
+  },
+  "devDependencies": {
+    "@types/jsdom": "^30.0.0"
+  }
+}

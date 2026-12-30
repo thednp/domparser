@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createRequire } from "node:module";
+import { DomParser, Parser } from "../dist/index.mjs";
+import { DomParser as DomParser01, Parser as Parser01 } from "@thednp/domparser-0.1.9";
+import { DomParser as DomParser021, Parser as Parser021 } from "@thednp/domparser-0.2.1";
 
 export interface BenchResult {
   name: string;
@@ -29,18 +32,15 @@ export function loadFixture(name: string): string {
 }
 
 export function loadV01Parser() {
-  const v01 = require("./fixtures/v0.1-latest/dist/index.cjs");
-  return { Parser: v01.Parser, DomParser: v01.DomParser };
+  return { Parser: Parser01, DomParser: DomParser01 };
 }
 
 export function loadV021Parser() {
-  const v021 = require("./fixtures/v0.2.1/dist/index.cjs");
-  return { Parser: v021.Parser, DomParser: v021.DomParser };
+  return { Parser: Parser021, DomParser: DomParser021 };
 }
 
 export function loadCurrentParser() {
-  const current = require("../dist/index.cjs");
-  return { Parser: current.Parser, DomParser: current.DomParser };
+  return { Parser, DomParser };
 }
 
 export function benchParse(

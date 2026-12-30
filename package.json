@@ -60,18 +60,16 @@
     "bench:query": "vpx bench/query.bench.ts",
     "bench:serialize": "vpx bench/serialize.bench.ts",
     "bench:memory": "node --expose-gc --experimental-strip-types bench/memory.bench.ts",
-    "bench:tokenize-compare": "vpx bench/tokenize-compare.cjs",
+    "bench:tokenize-compare": "vpx bench/tokenize-compare.mjs",
     "bench:compare": "vpr bench:compare-parse && vpr bench:compare-selectors && vpr bench:update-readme",
     "bench:compare-parse": "vpx bench/compare-parse.bench.ts",
     "bench:compare-selectors": "vpx bench/compare-selectors.bench.ts",
     "bench:update-readme": "vpx bench/update-readme.ts"
   },
   "devDependencies": {
-    "@types/jsdom": "^30.0.0",
     "@types/node": "^26.6.12",
     "@vitest/coverage-istanbul": "catalog:",
-    "jsdom": "^31.3.0",
-    "typescript": "7.1.2",
+    "typescript": "^7.1.2",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
   },

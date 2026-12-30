@@ -81,7 +81,8 @@ pnpm bench:tokenize-compare
 - **Query**: Measures `querySelector`/`querySelectorAll` with 15 selectors
 - **Serialize**: Measures `innerHTML`/`outerHTML`/`textContent` generation
 - **Memory**: Measures heap delta after parsing (requires `--expose-gc`)
-- **JSDOM comparison**: Measures current `Parser`/`DomParser` against `jsdom` for parse, query, and DOM generation
+- **JSDOM/htmlparser2/cheerio comparison**: Measures current `Parser`/`DomParser` against `jsdom`, `htmlparser2` and `cheerio` for parse and query (the third-party parsers have no comparable DOM generation API)
+- **Comparison methodology**: The query numbers are the best of three averages with 1000 warmup runs, measured before the allocation heavy parse phase, so GC pauses and JIT tier-up do not distort the microsecond scale query windows
 - **Selector cache test**: Measures uncached vs cached `querySelectorAll` throughput
 
 Each benchmark includes warmup iterations to allow JIT compilation.
