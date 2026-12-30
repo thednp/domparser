@@ -7,6 +7,10 @@ catalog:
 overrides:
   vite@*: "catalog:"
   vitest@*: "catalog:"
+  # cheerio 1.2.0 pins encoding-sniffer 0.2.x which pulls the deprecated
+  # whatwg-encoding, 1.x uses @exodus/bytes (the bench only loads strings,
+  # the encoding sniffing path is not exercised)
+  encoding-sniffer: "^1.0.2"
 packages:
   - "."
   - "bench"
