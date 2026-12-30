@@ -181,9 +181,7 @@ const TEXT_BLOCK = new Set([
   "SUMMARY",
   "TABLE",
   "TBODY",
-  "TD",
   "TFOOT",
-  "TH",
   "THEAD",
   "TR",
   "UL",
@@ -277,6 +275,7 @@ const toText = (node: DOMNode | RootNode, options: ToTextOptions, base: string |
     }
     if (TEXT_BLOCK.has(tag)) breakLine();
     if (tag === "LI") append("- ");
+    if (tag === "TD" || tag === "TH") append("  ");
     const childPre = pre || tag === "PRE";
     const kids = current.childNodes;
     for (let i = kids.length - 1; i >= 0; i--) {

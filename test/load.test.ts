@@ -122,6 +122,14 @@ describe(`parsePage`, () => {
     expect(page.text).not.toContain("color");
   });
 
+  test(`table cells join their row`, () => {
+    const page = parsePage(
+      `<body><table><thead><tr><th>Name</th><th>Type</th></tr></thead>
+      <tbody><tr><td>id</td><td>string</td></tr><tr><td>age</td><td>number</td></tr></tbody></table></body>`,
+    );
+    expect(page.text).toEqual("Name  Type\nid  string\nage  number");
+  });
+
   test(`text exact small cases`, () => {
     expect(parsePage(`<p>a</p><p>b</p>`).text).toEqual("a\nb");
     expect(parsePage(`<p>a<br>b</p>`).text).toEqual("a\nb");

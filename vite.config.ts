@@ -59,11 +59,21 @@ export default defineConfig({
       minify: true,
       globalName: NAME,
     },
-    // ESM
+    // ESM Modules
     {
       format: "esm",
       platform: "neutral",
-      entry: resolve(__dirname, "src/index.ts"),
+      exports: true,
+      entry: {
+        index: resolve(__dirname, "src/index.ts"),
+        "dom-parser": resolve(__dirname, "src/parts/dom-parser.ts"),
+        parser: resolve(__dirname, "src/parts/parser.ts"),
+        dom: resolve(__dirname, "src/parts/prototype.ts"),
+        load: resolve(__dirname, "src/parts/load.ts"),
+      },
+      deps: {
+        neverBundle: ["@thednp/domparser/dom-parser"],
+      },
       target: "esnext",
       sourcemap: true,
       dts: {
@@ -72,13 +82,36 @@ export default defineConfig({
       },
       outExtensions: () => ({ js: ".mjs", dts: ".d.mts" }),
       outputOptions: {
-        codeSplitting: false,
+        codeSplitting: true,
         comments: { legal: true, annotation: true, jsdoc: true },
         globals: {
           [pkg.name]: NAME,
         },
       },
     },
+    // /load subpath (fetch and extraction layer)
+    // {
+    //   format: "esm",
+    //   platform: "neutral",
+    //   entry: resolve(__dirname, "src/parts/load.ts"),
+    //   target: "esnext",
+    //   sourcemap: true,
+    //   deps: {
+    //     neverBundle: ["@thednp/domparser/dom-parser"],
+    //   },
+    //   dts: {
+    //     sourcemap: true,
+    //     sideEffects: false,
+    //   },
+    //   outExtensions: () => ({ js: ".mjs", dts: ".d.mts" }),
+    //   outputOptions: {
+    //     codeSplitting: false,
+    //     comments: { legal: true, annotation: true, jsdoc: true },
+    //     globals: {
+    //       [pkg.name]: NAME,
+    //     },
+    //   },
+    // },
     // No CJS build: packages are ESM-only (plus the IIFE browser bundle).
   ],
 });

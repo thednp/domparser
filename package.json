@@ -30,16 +30,15 @@
   ],
   "type": "module",
   "sideEffects": false,
-  "main": "./dist/index.mjs",
-  "module": "./dist/index.mjs",
   "browser": "./dist/index.js",
   "types": "./dist/index.d.mts",
   "exports": {
-    ".": {
-      "types": "./dist/index.d.mts",
-      "import": "./dist/index.mjs",
-      "default": "./dist/index.mjs"
-    }
+    ".": "./dist/index.mjs",
+    "./dom": "./dist/dom.mjs",
+    "./dom-parser": "./dist/dom-parser.mjs",
+    "./load": "./dist/load.mjs",
+    "./parser": "./dist/parser.mjs",
+    "./package.json": "./package.json"
   },
   "publishConfig": {
     "access": "public",
