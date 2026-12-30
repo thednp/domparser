@@ -1,0 +1,628 @@
+// load.ts
+import { DomParser } from "./dom-parser.ts";
+import type { DOMNode, RootNode } from "./types.d.ts";
+
+/**
+ * A single hyperlink collected from the page, the `href` is resolved
+ * against the page URL when one is known.
+ */
+export type PageLink = {
+  href: string;
+  text: string;
+  rel: string;
+};
+
+/**
+ * A heading of the document outline, the `id` is the anchor target
+ * when the heading carries one.
+ */
+export type PageHeading = {
+  level: number;
+  text: string;
+  id: string | null;
+};
+
+/**
+ * The single page script, the `content` is the raw inline code or
+ * `null` for external scripts.
+ */
+export type PageScript = {
+  src: string | null;
+  type: string | null;
+  content: string | null;
+};
+
+/**
+ * The single page application signals: the `shell` flag marks a
+ * client rendered page whose content is not in the markup, the
+ * `framework` and the `data` describe the well known embedded
+ * payloads (Next.js, Nuxt, SvelteKit) when one is present.
+ */
+export type PageSpa = {
+  shell: boolean;
+  framework: string | null;
+  data: unknown;
+};
+
+/**
+ * The main content estimate of the page, picked by a text density
+ * heuristic that prefers the densest low link container with a
+ * content oriented class or id.
+ */
+export type PageArticle = {
+  title: string;
+  text: string;
+  wordCount: number;
+};
+
+/**
+ * Options of `toText`, the `links` mode renders anchors as markdown
+ * `text (href)` pairs and images as their alternative text.
+ */
+export type ToTextOptions = {
+  links?: "raw" | "markdown";
+};
+
+/**
+ * Options of `parsePage`, the `url` is the base URL of the document
+ * used to resolve relative links and the canonical URL.
+ */
+export type ParsePageOptions = {
+  url?: string;
+  status?: number;
+  redirected?: boolean;
+};
+
+/**
+ * Options of `fetchPage`, the `validateUrl` hook returns `false` to
+ * reject a URL before the request, a policy hook for SSRF defenses.
+ */
+export type FetchPageOptions = ParsePageOptions & {
+  timeout?: number;
+  maxBytes?: number;
+  headers?: Record<string, string>;
+  validateUrl?: (url: string) => boolean | void;
+  allowHttpErrors?: boolean;
+};
+
+/**
+ * The extractable fields of a page.
+ */
+export type PageField =
+  | "title"
+  | "description"
+  | "text"
+  | "links"
+  | "meta"
+  | "headings"
+  | "article"
+  | "spa"
+  | "scripts";
+
+/**
+ * A parsed web page, every field is a lazy memoized accessor computed
+ * on first access over the parsed tree, the `root` is the escape hatch
+ * for custom queries.
+ */
+export type Page = {
+  readonly url: string | null;
+  readonly status?: number;
+  readonly redirected?: boolean;
+  readonly html: string;
+  readonly root: RootNode;
+  readonly title: string;
+  readonly description: string;
+  readonly text: string;
+  readonly links: PageLink[];
+  readonly meta: Record<string, string>;
+  readonly headings: PageHeading[];
+  readonly article: PageArticle | null;
+  readonly spa: PageSpa;
+  readonly scripts: PageScript[];
+  readonly $: (selector: string) => DOMNode | null;
+  readonly $$: (selector: string) => DOMNode[];
+  toText(options?: ToTextOptions): string;
+  extract(fields: PageField[]): { [K in PageField]?: Page[K] };
+};
+
+/**
+ * The error thrown by `fetchPage`, the `code` is one of `invalid-url`,
+ * `url-rejected`, `network`, `timeout`, `http-status`, `content-type`
+ * or `max-bytes`.
+ * @param code the error code
+ * @param message the error message
+ * @param props additional context properties
+ * @returns an `Error` named `LoadError`
+ */
+export const LoadError = (code: string, message: string, props?: Record<string, unknown>): Error =>
+  Object.assign(new Error(message), { name: "LoadError", code }, props);
+
+const TEXT_SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "IFRAME", "SVG"]);
+
+const TEXT_BLOCK = new Set([
+  "ADDRESS",
+  "ARTICLE",
+  "ASIDE",
+  "BLOCKQUOTE",
+  "BODY",
+  "CAPTION",
+  "DD",
+  "DETAILS",
+  "DIALOG",
+  "DIR",
+  "DIV",
+  "DL",
+  "DT",
+  "FIELDSET",
+  "FIGCAPTION",
+  "FIGURE",
+  "FOOTER",
+  "FORM",
+  "H1",
+  "H2",
+  "H3",
+  "H4",
+  "H5",
+  "H6",
+  "HEADER",
+  "HGROUP",
+  "HR",
+  "HTML",
+  "LEGEND",
+  "LI",
+  "MAIN",
+  "MENU",
+  "NAV",
+  "OL",
+  "OPTION",
+  "P",
+  "PRE",
+  "SECTION",
+  "SUMMARY",
+  "TABLE",
+  "TBODY",
+  "TD",
+  "TFOOT",
+  "TH",
+  "THEAD",
+  "TR",
+  "UL",
+]);
+
+const ARTICLE_SKIP = new Set([
+  "NAV",
+  "HEADER",
+  "FOOTER",
+  "ASIDE",
+  "FORM",
+  "BUTTON",
+  "SELECT",
+  "OPTION",
+]);
+
+const ARTICLE_POSITIVE = /article|content|main|post|entry|body|story|text|blog/i;
+const ARTICLE_NEGATIVE =
+  /nav|menu|sidebar|footer|header|comment|promo|related|social|shar|breadcrumb|widget|banner|ads?-|carousel|subscribe/i;
+
+const ARTICLE_MIN_CHARS = 200;
+const SHELL_MIN_CHARS = 250;
+const SNIFF_BYTES = 2048;
+const DEFAULT_TIMEOUT = 30000;
+const DEFAULT_MAX_BYTES = 5242880;
+
+const SPA_PAYLOADS: Array<[string, string]> = [
+  ["next", "#__NEXT_DATA__"],
+  ["nuxt", "#__NUXT_DATA__"],
+  ["sveltekit", "script[data-sveltekit]"],
+];
+
+const collapse = (value: string): string => value.replace(/\s+/g, " ");
+
+const resolveHref = (href: string, base: string | null): string => {
+  if (!base || /^[a-z][a-z0-9+.-]*:/i.test(href)) return href;
+  try {
+    return new URL(href, base).href;
+  } catch {
+    return href;
+  }
+};
+
+const toText = (node: DOMNode | RootNode, options: ToTextOptions, base: string | null): string => {
+  const markdown = options.links === "markdown";
+  let out = "";
+  const append = (value: string): void => {
+    if (!value) return;
+    if (value.startsWith(" ")) out = out.replace(/ +$/, "");
+    if (!out || out.endsWith(" ") || out.endsWith("\n")) value = value.replace(/^ +/, "");
+    out += value;
+  };
+  const breakLine = (): void => {
+    if (out && !out.endsWith("\n")) out = `${out.replace(/ +$/, "")}\n`;
+  };
+  const linkText = (link: DOMNode): string => {
+    const href = link.getAttribute("href") as string;
+    const label = collapse(link.textContent).trim();
+    const target = resolveHref(href, base);
+    if (!target) return label;
+    return label ? `[${label}](${target})` : `<${target}>`;
+  };
+  const stack: Array<{ node: DOMNode | RootNode; pre: boolean }> = [{ node, pre: false }];
+  while (stack.length) {
+    const { node: current, pre } = stack.pop() as {
+      node: DOMNode | RootNode;
+      pre: boolean;
+    };
+    const name = current.nodeName;
+    if (name === "#text") {
+      const value = current.nodeValue as string;
+      append(pre ? value : collapse(value));
+      continue;
+    }
+    if (name === "#comment") continue;
+    const tag = name;
+    if (TEXT_SKIP.has(tag)) continue;
+    if (markdown && tag === "IMG") {
+      const alt = current.getAttribute("alt") ?? "";
+      const src = resolveHref(current.getAttribute("src") ?? "", base);
+      if (src) append(`![${alt}](${src})`);
+      continue;
+    }
+    if (markdown && tag === "A" && current.hasAttribute("href")) {
+      append(linkText(current as DOMNode));
+      continue;
+    }
+    if (tag === "BR") {
+      breakLine();
+      continue;
+    }
+    if (TEXT_BLOCK.has(tag)) breakLine();
+    if (tag === "LI") append("- ");
+    const childPre = pre || tag === "PRE";
+    const kids = current.childNodes;
+    for (let i = kids.length - 1; i >= 0; i--) {
+      stack.push({ node: kids[i] as DOMNode, pre: childPre });
+    }
+  }
+  return out.replace(/\n{3,}/g, "\n\n").trim();
+};
+
+const collectMetrics = (
+  root: RootNode,
+): { metrics: Map<DOMNode | RootNode, { len: number; link: number }>; best: DOMNode | null } => {
+  const metrics = new Map<DOMNode | RootNode, { len: number; link: number }>();
+  const stack: Array<{ node: DOMNode | RootNode; visited: boolean }> = [
+    { node: root, visited: false },
+  ];
+  let best: DOMNode | null = null;
+  let bestScore = 0;
+  while (stack.length) {
+    const top = stack[stack.length - 1] as { node: DOMNode | RootNode; visited: boolean };
+    if (!top.visited) {
+      top.visited = true;
+      const kids = top.node.childNodes as DOMNode[] | undefined;
+      if (kids) {
+        for (let i = kids.length - 1; i >= 0; i--) {
+          stack.push({ node: kids[i] as DOMNode, visited: false });
+        }
+      }
+      continue;
+    }
+    stack.pop();
+    const node = top.node;
+    let len = 0;
+    let link = 0;
+    const name = node.nodeName;
+    if (name === "#text") {
+      len = (node.nodeValue as string).length;
+    } else if (name !== "#comment") {
+      const tag = name;
+      if (!TEXT_SKIP.has(tag)) {
+        for (const child of node.childNodes) {
+          const childMetrics = metrics.get(child as DOMNode) as {
+            len: number;
+            link: number;
+          };
+          len += childMetrics.len;
+          link += childMetrics.link;
+        }
+        if (tag === "A") link = len;
+      }
+      if (tag.charCodeAt(0) !== 35 && !ARTICLE_SKIP.has(tag) && len >= ARTICLE_MIN_CHARS) {
+        const hint = `${node.getAttribute("class") ?? ""} ${node.id}`;
+        let boost = 0;
+        if (ARTICLE_NEGATIVE.test(hint)) boost -= 0.6;
+        if (ARTICLE_POSITIVE.test(hint) || tag === "ARTICLE" || tag === "MAIN") boost += 0.4;
+        const score = len * (1 - link / len) * (1 + boost);
+        if (score > bestScore) {
+          bestScore = score;
+          best = node as DOMNode;
+        }
+      }
+    }
+    metrics.set(node, { len, link });
+  }
+  return { metrics, best };
+};
+
+const parsePayload = (node: DOMNode | null): unknown => {
+  if (!node) return null;
+  try {
+    return JSON.parse(node.textContent);
+  } catch {
+    return null;
+  }
+};
+
+const createPage = (
+  root: RootNode,
+  html: string,
+  source: { url: string | null; status?: number; redirected?: boolean },
+): Page => {
+  const cache: Record<string, unknown> = {};
+  const base = source.url;
+  const linkOf = (node: DOMNode): PageLink => ({
+    href: resolveHref(node.getAttribute("href") as string, base),
+    text: collapse(node.textContent).trim(),
+    rel: node.getAttribute("rel") ?? "",
+  });
+  const toPageText = (node: DOMNode | RootNode, options: ToTextOptions): string =>
+    toText(node, options, base);
+  const getTitle = (): string => (root.querySelector("title")?.textContent ?? "").trim();
+  const page: Partial<Page> = {
+    url: base,
+    status: source.status,
+    redirected: source.redirected,
+    html,
+    root,
+    $: (selector: string): DOMNode | null => root.querySelector(selector),
+    $$: (selector: string): DOMNode[] => root.querySelectorAll(selector),
+    toText: (options: ToTextOptions = {}): string => toPageText(root, options),
+    extract(fields: PageField[]): { [K in PageField]?: Page[K] } {
+      const out: { [K in PageField]?: Page[K] } = {};
+      for (const field of fields) {
+        (out as Record<string, unknown>)[field] = (page as unknown as Record<string, unknown>)[
+          field
+        ];
+      }
+      return out;
+    },
+  };
+  const lazy = (key: string, compute: () => unknown, get?: () => unknown): PropertyDescriptor => ({
+    enumerable: true,
+    configurable: false,
+    get:
+      get ??
+      (() => {
+        if (!(key in cache)) cache[key] = compute();
+        return cache[key];
+      }),
+  });
+  Object.defineProperties(page, {
+    title: lazy("title", getTitle),
+    description: lazy("description", () => {
+      const meta = page.meta;
+      return meta?.["description"] ?? meta?.["og:description"] ?? "";
+    }),
+    text: lazy("text", () => toPageText(root, {})),
+    links: lazy("links", () => root.querySelectorAll("a[href]").map(linkOf)),
+    meta: lazy("meta", () => {
+      const meta: Record<string, string> = {};
+      for (const node of root.querySelectorAll("meta")) {
+        const name =
+          node.getAttribute("name") ??
+          node.getAttribute("property") ??
+          node.getAttribute("itemprop");
+        const content = node.getAttribute("content");
+        if (name && content !== null && !Object.hasOwn(meta, name)) meta[name] = content;
+      }
+      const canonical = root.querySelector('link[rel="canonical"]');
+      if (canonical) {
+        const href = canonical.getAttribute("href");
+        if (href) meta["canonical"] = resolveHref(href, base);
+      }
+      const lang = root.querySelector("html")?.getAttribute("lang");
+      if (lang) meta["lang"] = lang;
+      return meta;
+    }),
+    headings: lazy("headings", () =>
+      root.querySelectorAll("h1,h2,h3,h4,h5,h6").map((node) => ({
+        level: Number(node.nodeName.charAt(1)),
+        text: collapse(node.textContent).trim(),
+        id: node.getAttribute("id"),
+      })),
+    ),
+    article: lazy("article", () => {
+      const { best } = collectMetrics(root);
+      if (!best) return null;
+      const heading = best.querySelector("h1");
+      const title = (heading?.textContent ?? getTitle()).trim();
+      const text = toPageText(best, {});
+      return { title, text, wordCount: text.split(/\s+/).filter(Boolean).length };
+    }),
+    spa: lazy("spa", () => {
+      const textLength = toPageText(root, {}).length;
+      const scriptCount = root.querySelectorAll("script").length;
+      const shell = scriptCount > 0 && textLength < SHELL_MIN_CHARS;
+      let framework: string | null = null;
+      let data: unknown = null;
+      for (const [name, selector] of SPA_PAYLOADS) {
+        const parsed = parsePayload(root.querySelector(selector));
+        if (parsed !== null) {
+          framework = name;
+          data = parsed;
+          break;
+        }
+      }
+      return { shell, framework, data };
+    }),
+    scripts: lazy("scripts", () =>
+      root.querySelectorAll("script").map((node) => ({
+        src: node.getAttribute("src"),
+        type: node.getAttribute("type"),
+        content: node.hasAttribute("src") ? null : node.textContent,
+      })),
+    ),
+  });
+  return page as unknown as Page;
+};
+
+/**
+ * Parses an HTML string into a lazy `Page` view, the extraction runs
+ * entirely on the parsed tree, no network involved. Real world markup
+ * is parsed in lenient mode, imbalanced tags are repaired instead of
+ * throwing.
+ * @param html the HTML source of the page
+ * @param options the page options, the `url` is the base for link resolution
+ * @returns the parsed `Page`
+ */
+export const parsePage = (html: string, options: ParsePageOptions = {}): Page => {
+  if (typeof html !== "string") {
+    throw LoadError("invalid-html", "1st parameter is not a string");
+  }
+  const root = DomParser({ lenient: true, preserveWhitespace: true }).parseFromString(html).root;
+  return createPage(root, html, {
+    url: options.url ?? null,
+    status: options.status,
+    redirected: options.redirected,
+  });
+};
+
+const sniffCharset = (bytes: Uint8Array): string | null => {
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, SNIFF_BYTES));
+  const match = /charset\s*=\s*["']?\s*([\w-]+)/i.exec(head);
+  return match ? (match[1] as string) : null;
+};
+
+const decodeBytes = (bytes: Uint8Array, label: string | null): string => {
+  if (label) {
+    try {
+      return new TextDecoder(label, { fatal: false }).decode(bytes);
+    } catch {
+      return decodeBytes(bytes, null);
+    }
+  }
+  const sniffed = sniffCharset(bytes);
+  if (sniffed) {
+    try {
+      return new TextDecoder(sniffed, { fatal: false }).decode(bytes);
+    } catch {
+      return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+    }
+  }
+  return new TextDecoder("utf-8", { fatal: false }).decode(bytes);
+};
+
+const readBody = async (response: Response, maxBytes: number): Promise<Uint8Array> => {
+  const body = response.body;
+  if (!body || typeof body.getReader !== "function") {
+    const text = await response.text();
+    if (text.length > maxBytes) {
+      throw LoadError("max-bytes", `The response exceeds the ${maxBytes} byte limit.`, {
+        maxBytes,
+      });
+    }
+    return new TextEncoder().encode(text);
+  }
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBytes) {
+      await reader.cancel();
+      throw LoadError("max-bytes", `The response exceeds the ${maxBytes} byte limit.`, {
+        maxBytes,
+      });
+    }
+    chunks.push(value);
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return bytes;
+};
+
+const isHtmlType = (contentType: string): boolean => {
+  const type = collapse(contentType).split(";")[0].trim().toLowerCase();
+  return type === "text/html" || type === "application/xhtml+xml" || type.startsWith("text/");
+};
+
+/**
+ * Fetches a URL and parses the response into a lazy `Page` view, the
+ * transport enforces a timeout, a response size cap, an HTML content
+ * type guard and an optional URL policy hook. The character set comes
+ * from the content type header, the `meta` charset of the document or
+ * UTF-8, in that order.
+ * @param url the URL to fetch
+ * @param options the fetch options
+ * @returns a promise of the parsed `Page`
+ */
+export const fetchPage = async (
+  url: string | URL,
+  options: FetchPageOptions = {},
+): Promise<Page> => {
+  const {
+    timeout = DEFAULT_TIMEOUT,
+    maxBytes = DEFAULT_MAX_BYTES,
+    headers,
+    validateUrl,
+    allowHttpErrors,
+  } = options;
+  let target: URL;
+  try {
+    target = new URL(String(url));
+  } catch {
+    throw LoadError("invalid-url", `The URL "${String(url)}" is not valid.`);
+  }
+  if (validateUrl && validateUrl(target.href) === false) {
+    throw LoadError("url-rejected", `The URL "${target.href}" was rejected by policy.`);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeout);
+  let response: Response;
+  try {
+    response = await fetch(target.href, {
+      redirect: "follow",
+      signal: controller.signal,
+      headers,
+    });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw LoadError("timeout", `The request of "${target.href}" timed out.`, {
+        url: target.href,
+      });
+    }
+    throw LoadError("network", `The request of "${target.href}" failed.`, {
+      url: target.href,
+      cause: error,
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!response.ok && !allowHttpErrors) {
+    throw LoadError("http-status", `The response status is ${response.status}.`, {
+      status: response.status,
+      url: response.url || target.href,
+    });
+  }
+  const contentType = response.headers.get("content-type");
+  if (contentType && !isHtmlType(contentType)) {
+    throw LoadError("content-type", `The response is not HTML: ${contentType}`, {
+      contentType,
+    });
+  }
+  const charsetMatch = contentType ? /charset=([^;]+)/i.exec(contentType) : null;
+  const charset = charsetMatch ? (charsetMatch[1] as string) : null;
+  const bytes = await readBody(response, maxBytes);
+  const html = decodeBytes(bytes, charset ? charset.trim().replace(/^["']|["']$/g, "") : null);
+  return parsePage(html, {
+    url: response.url || target.href,
+    status: response.status,
+    redirected: response.url ? response.redirected || response.url !== target.href : false,
+  });
+};
