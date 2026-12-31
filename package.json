@@ -1,6 +1,6 @@
 {
   "name": "@thednp/domparser",
-  "version": "0.3.3",
+  "version": "0.4.0",
   "description": "🍝 Super light HTML parser for isomorphic applications.",
   "keywords": [
     "dom",

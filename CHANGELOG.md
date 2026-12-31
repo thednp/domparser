@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.4.0] - 2026-12-31
 
 ### Added
 
@@ -12,7 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
   - `Page` accessors, all computed on first access and cached: `title`, `description`, `meta`, `links` (hrefs resolved against the page URL), `headings`, `article` (a text-density heuristic that scores `ARTICLE`/`MAIN` above their ancestors and penalizes link-dense/chrome content), `spa` and `scripts`, plus `$`/`$$` query sugar. `extract(fields)` reads the same accessors explicitly.
   - `toText({ links: "markdown" })` renders block-aware text with anchors as `[label](href)`, images as `![alt](src)`, table rows on one line, lists with bullets or their own numbers, and headings in uppercase with one blank line before and after. Same-page `#anchor` links render as their bare label only. `toText()` without options renders plain text.
   - `spa` detects an empty client-rendered shell and reports the framework footprint with its hydration payload when present: Next.js (`__NEXT_DATA__`), Nuxt (`__NUXT_DATA__`), SvelteKit (both the legacy `script[data-sveltekit]` marker and the `__sveltekit_<hash>` global), Astro (`<astro-island>` or `/_astro/` assets), TanStack Start (`script[data-tsr-stream-part]`) and Solid SSR (`data-hk` attributes or the `window._$HY` hydration script). The raw scripts stay available through `scripts` as the escape hatch.
-- **`/load` pack entry** — the load module ships through its own subpath export (`@thednp/domparser/load`) which keeps its `DomParser` import pointing at the `@thednp/domparser/dom-parser` subpath instead of bundling a second copy, and the main entry re-exports it for convenience.
+- **`/load` pack entry** — the load module ships through its own subpath export (`@thednp/domparser/load`) which imports `DomParser` from the same `dist/dom-parser.mjs` chunk the main entry uses, instead of bundling a second copy, and the main entry re-exports it for convenience.
 - **Entities decoded by default in the load module** — `parsePage` decodes the character references on parse (opt out with `decodeEntities: false`), mirroring the text-first nature of the module.
 - **`/load` in the demo** — the documentation demo page has a URL/Direct input tab selector; the URL tab fetches the page with `fetchPage` and shows the HTTP status, byte size, page title and detected SPA footprint in the status line, while the pasted markup path (Direct input) is unchanged. Same-source fetching only, sites without CORS headers (e.g. github.com) cannot be read by a browser and the demo says so.
 
@@ -269,7 +269,8 @@ Performance on the benchmark fixtures vs `v0.1.9`: `Parser` ~2.6–3.9× faster,
 - `filterTags` and `filterAttrs` options for XSS sanitization.
 - `onNodeCallback` for custom node processing.
 
-[Unreleased]: https://github.com/thednp/domparser/compare/0.3.3...HEAD
+[Unreleased]: https://github.com/thednp/domparser/compare/0.4.0...HEAD
+[0.4.0]: https://github.com/thednp/domparser/compare/0.3.3...0.4.0
 [0.3.3]: https://github.com/thednp/domparser/compare/0.3.2...0.3.3
 [0.3.2]: https://github.com/thednp/domparser/compare/0.3.1...0.3.2
 [0.3.1]: https://github.com/thednp/domparser/compare/0.3.0...0.3.1

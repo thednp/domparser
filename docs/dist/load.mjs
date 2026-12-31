@@ -1,4 +1,4 @@
-import { DomParser } from "@thednp/domparser/dom-parser";
+import { DomParser } from "./dom-parser.mjs";
 // src/parts/load.ts
 /**
 * The error thrown by `fetchPage`, the `code` is one of `invalid-url`,
