@@ -20,14 +20,14 @@ Unlike alternatives such as [jsdom](https://github.com/jsdom/jsdom) or [cheerio]
 HTML Parsing Performance (1000 runs average) (HTML 2132 characters)
 
 Parser      █ 0.021ms
-htmlparser2 █ 0.046ms
-DomParser   █ 0.050ms
-cheerio     ██ 0.129ms
-jsdom       ██████████████████████████████████████████████████ 3.89ms
+htmlparser2 █ 0.044ms
+DomParser   █ 0.051ms
+cheerio     █ 0.117ms
+jsdom       ██████████████████████████████████████████████████ 4.00ms
 
-0ms                      1.94ms                   3.89ms
+0ms                      2.00ms                   4.00ms
 
-Generated on 2026-12-30 15:53:32 UTC
+Generated on 2026-12-31 12:11:14 UTC
 ```
 
 <!-- jsdom-benchmark:parse:end -->
@@ -39,14 +39,14 @@ Generated on 2026-12-30 15:53:32 UTC
 ```
 Query Performance (1000 runs average, per query call of 13 paragraphs)
 
-DomParser   ███ 0.612µs
-htmlparser2 ████████████████████████ 4.31µs
-jsdom       ██████████████████████████████████████████████ 8.33µs
-cheerio     ██████████████████████████████████████████████████ 9.02µs
+DomParser   ███ 0.609µs
+htmlparser2 ███████████████████████████ 4.72µs
+jsdom       ██████████████████████████████████████████████ 8.04µs
+cheerio     ██████████████████████████████████████████████████ 8.79µs
 
-0µs                      4.51µs                   9.02µs
+0µs                      4.40µs                   8.79µs
 
-Generated on 2026-12-30 15:53:32 UTC
+Generated on 2026-12-31 12:11:14 UTC
 ```
 
 <!-- jsdom-benchmark:query:end -->
@@ -84,7 +84,8 @@ pnpm bench
 
 - **Parser** - the core parser which creates a basic DOM tree very fast and very memory efficient;
 - **DomParser** - everything the basic **Parser** comes with, but also allows you to generate a DOM tree that can be manipulated and queried; it can even validate open and closing tags;
-- **DOM** - a separate module that allows you to create a `Document` like object with similar API.
+- **DOM** - a separate module that allows you to create a `Document` like object with similar API;
+- **load** - the isomorphic fetch and extraction layer, `@thednp/domparser/load`, see [Page Extraction](#page-extraction-thednpdomparserload).
 
 ## Which apps can use it
 
@@ -587,6 +588,35 @@ DomParser("invalid");
 DomParser.parserFromString({});
 // > DomParserError: 1st parameter is not a string
 ```
+
+### Page Extraction (`@thednp/domparser/load`)
+
+`@thednp/domparser/load` is an isomorphic, dependency-free fetch and extraction layer built on the DomParser. It is the fastest way to get _readable_ content out of a web page — title, description, links, outline, article text and SPA hydration payloads — without shipping a headless browser. It is exported both from the main entry and from the `@thednp/domparser/load` subpath. ~1.3kB gzipped over DomParser.
+
+```ts
+import { fetchPage, parsePage } from "@thednp/domparser/load";
+
+// fetch + parse in one call (guarded transport: timeout, size cap, charset, content type, validateUrl hook)
+const page = await fetchPage("https://example.com/docs", { timeout: 15000 });
+
+page.title; // lazy, memoized
+page.description; // <meta name="description"> or og:description
+page.text; // block-aware text; page.toText({ links: "markdown" }) wraps anchors in [label](href)
+page.links; // [{ href, text, rel }], hrefs resolved against the page URL
+page.headings; // outline [{ level, text, id }]
+page.article; // best-scoring text-dense block { title, text, wordCount } or null
+page.meta; // flat meta map (name/property/itemprop) + canonical + lang
+page.spa; // { shell, framework, data } — see below
+page.scripts; // raw <script> sources/contents, the escape hatch
+page.$("a"); // query sugar; page.$$("table") for every match
+page.extract(["title", "article"]); // { title, article }
+```
+
+`parsePage(html, { url })` is the pure core (no network), `fetchPage` wraps it with a streamed download cap, charset resolution (header, then `meta`, then UTF-8) and a content type check.
+
+**SPA support is detection, not execution.** The module never runs scripts. `page.spa.shell` is `true` for an empty client-rendered shell. When the served HTML carries a hydration payload, `page.spa.framework` names it and `page.spa.data` holds the parsed payload: Next.js (`__NEXT_DATA__`), Nuxt (`__NUXT_DATA__`), SvelteKit (both the legacy `script[data-sveltekit]` marker and the `__sveltekit_<hash>` global), Astro (`<astro-island>` or `/_astro/` assets), TanStack Start (`script[data-tsr-stream-part]`) and Solid SSR (`data-hk` attributes or the `window._$HY` hydration script). Everything else stays available through `page.scripts`.
+
+The documentation site ships a live demo on its front page: paste markup in the **Direct input** tab, or fetch a page in the **URL** tab and see the extracted status line update.
 
 ### Security & Sanitization
 

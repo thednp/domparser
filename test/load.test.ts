@@ -104,6 +104,30 @@ describe(`parsePage`, () => {
     ]);
   });
 
+  test(`headings are uppercased with blank lines around them`, () => {
+    const page = parsePage(
+      `<body><p>intro</p><h1>Getting Started</h1><p>body</p><h3>Deep Dive</h3><p>deep</p><h4>Minor Note</h4><p>note</p></body>`,
+    );
+    expect(page.text).toEqual(
+      "intro\n\nGETTING STARTED\n\nbody\n\nDEEP DIVE\n\ndeep\n\nMINOR NOTE\n\nnote",
+    );
+  });
+
+  test(`same page anchors render as the bare label`, () => {
+    const page = parsePage(
+      `<body><p><a href="#section">Section</a> and <a href="/docs/api">API</a> and <a href="?id=x#y">Query</a></p></body>`,
+    );
+    expect(page.toText({ links: "markdown" })).toEqual(
+      "Section and [API](/docs/api) and [Query](?id=x#y)",
+    );
+  });
+
+  test(`headings keep link hrefs but uppercase the label`, () => {
+    const page = parsePage(`<body><h2>See <a href="/docs/api">the api docs</a> today</h2></body>`);
+    expect(page.toText({ links: "markdown" })).toEqual("SEE [THE API DOCS](/docs/api) TODAY");
+    expect(page.toText({})).toEqual("SEE THE API DOCS TODAY");
+  });
+
   test(`text is block aware and skips script and style`, () => {
     const page = parsePage(
       `<body><script>var x = 1;</script><style>.a{color:red}</style>
@@ -113,13 +137,37 @@ describe(`parsePage`, () => {
       <p>line<br>break</p>
       <pre>  keep   spacing  </pre></body>`,
     );
-    expect(page.text).toContain("Head\nFirst para with spaces");
+    expect(page.text).toContain("HEAD\n\nFirst para with spaces");
     expect(page.text).toContain("Second bold");
     expect(page.text).toContain("- one\n- two");
     expect(page.text).toContain("line\nbreak");
     expect(page.text).toContain("keep   spacing");
     expect(page.text).not.toContain("var x");
     expect(page.text).not.toContain("color");
+  });
+
+  test(`character references are decoded by default`, () => {
+    const page = parsePage(`<body><p>Tom &amp; Jerry &#x27;s &#8216;all&#8217;</p></body>`);
+    expect(page.text).toEqual("Tom & Jerry 's ‘all’");
+    const raw = parsePage(`<body><p>Tom &amp; Jerry</p></body>`, { decodeEntities: false });
+    expect(raw.text).toEqual("Tom &amp; Jerry");
+  });
+
+  test(`ordered lists ignore non-list children`, () => {
+    const page = parsePage(`<body><ol><li>a</li><div>note</div><li>b</li></ol></body>`);
+    expect(page.text).toEqual("1. a\nnote\n2. b");
+  });
+
+  test(`ordered lists keep their numbers`, () => {
+    const page = parsePage(
+      `<body><ol><li>a</li><li><p>b</p><ul><li>nested</li></ul></li><li>c</li></ol></body>`,
+    );
+    expect(page.text).toEqual("1. a\n2. b\n- nested\n3. c");
+  });
+
+  test(`hr renders a separator line`, () => {
+    const page = parsePage(`<body><p>a</p><hr><p>b</p></body>`);
+    expect(page.text).toEqual("a\n---\nb");
   });
 
   test(`table cells join their row`, () => {
@@ -241,13 +289,36 @@ describe(`parsePage`, () => {
       `<body><p>${"Some real content. ".repeat(20)}</p><script data-sveltekit="data" type="application/json">{"k":"v"}</script></body>`,
     );
     expect(svelte.spa.framework).toEqual("sveltekit");
+    const sveltekit2 = parsePage(
+      `<body><p>${"server rendered sveltekit page. ".repeat(15)}</p><script>__sveltekit_abc123 = { base: new URL("../..", location).pathname.slice(0, -1), version: "1" };</script></body>`,
+    );
+    expect(sveltekit2.spa.framework).toEqual("sveltekit");
+    const astro = parsePage(
+      `<body><p>${"hydrated astro page with a real island. ".repeat(20)}</p><astro-island renderer-url="/a.js" component-url="/A.js" component-export="default" props="{}"></astro-island><script>/a.js</script></body>`,
+    );
+    expect(astro.spa).toEqual({ shell: false, framework: "astro", data: null });
+    const astroAsset = parsePage(
+      `<body><p>static astro page with no islands</p><link rel="stylesheet" href="/_astro/tailwind.Q8y7fZ2K.css"></body>`,
+    );
+    expect(astroAsset.spa.framework).toEqual("astro");
+    const tanstack = parsePage(
+      `<body><div>${"server rendered tanstack start page. ".repeat(15)}</div><script data-tsr-stream-part="">$_TSR.router=($R=>$R[0]={manifest:$R[1]={}});</script></body>`,
+    );
+    expect(tanstack.spa).toEqual({ shell: false, framework: "tanstack", data: null });
+    const solid = parsePage(`<body><main data-hk="1-0-0"><h1>solid ssr</h1></main></body>`);
+    expect(solid.spa).toEqual({ shell: false, framework: "solid", data: null });
+    const solidHydrate = parsePage(
+      `<body><main><h1>solid hydration</h1><script>window._$HY={events:[]};</script></main></body>`,
+    );
+    expect(solidHydrate.spa.framework).toEqual("solid");
   });
 
-  test(`ignores invalid JSON payloads and keeps the priority order`, () => {
+  test(`reports payloads found and keeps the priority order`, () => {
     const invalid = parsePage(
       `<body><p>content</p><script id="__NEXT_DATA__" type="application/json">{broken}</script></body>`,
     );
-    expect(invalid.spa.framework).toBeNull();
+    expect(invalid.spa.framework).toEqual("next");
+    expect(invalid.spa.data).toBeNull();
     const ordered = parsePage(
       `<body><p>${"Some real content. ".repeat(20)}</p>
       <script id="__NUXT_DATA__" type="application/json">[1]</script>

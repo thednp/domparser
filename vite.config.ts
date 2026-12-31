@@ -89,29 +89,5 @@ export default defineConfig({
         },
       },
     },
-    // /load subpath (fetch and extraction layer)
-    // {
-    //   format: "esm",
-    //   platform: "neutral",
-    //   entry: resolve(__dirname, "src/parts/load.ts"),
-    //   target: "esnext",
-    //   sourcemap: true,
-    //   deps: {
-    //     neverBundle: ["@thednp/domparser/dom-parser"],
-    //   },
-    //   dts: {
-    //     sourcemap: true,
-    //     sideEffects: false,
-    //   },
-    //   outExtensions: () => ({ js: ".mjs", dts: ".d.mts" }),
-    //   outputOptions: {
-    //     codeSplitting: false,
-    //     comments: { legal: true, annotation: true, jsdoc: true },
-    //     globals: {
-    //       [pkg.name]: NAME,
-    //     },
-    //   },
-    // },
-    // No CJS build: packages are ESM-only (plus the IIFE browser bundle).
   ],
 });

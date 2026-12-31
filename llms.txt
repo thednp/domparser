@@ -6,6 +6,8 @@
 
 The `0.3` release adds a lenient mode (`DomParser({ lenient: true })`) that repairs imbalanced markup instead of throwing and reports every repair, a block aware serializer (`innerHTML`, `outerHTML`, `textContent`), the `innerText` accessor with browser parity, the `preformatted` accessor and an opt-in `preserveWhitespace` mode for the tokenizer and the DomParser. The tokenizer follows the HTML specification for the raw text elements (`<script>`, `<style>`) and for the quoted attribute values, so an unbalanced quote no longer swallows the rest of the document and a `>` inside a quoted attribute value no longer drops the attributes of a tag.
 
+The next release adds `@thednp/domparser/load`, an isomorphic fetch and extraction layer built on the DomParser: `fetchPage(url, opts)` fetches and parses a page (timeout, streamed size cap, charset resolution, content type guard, SSRF policy hook), `parsePage(html, { url })` is the pure core. The lazy, memoized `Page` view exposes `title`, `description`, `meta`, `links` (resolved), `headings`, `article` (a text-density heuristic), `spa` (empty-shell detection plus Next.js/Nuxt/SvelteKit/Astro/TanStack Start/Solid SSR hydration footprints), `scripts`, `$`/`$$` sugar, `toText({ links: "markdown" })` and `extract(fields)`. It never executes scripts. See the [README section](https://github.com/thednp/domparser/blob/master/README.md#page-extraction-thednpdomparserload).
+
 Security model: parsing is inert (no script execution, no network, no live DOM), so parsing and querying untrusted markup is safe within resource limits. The parser is **not** an HTML sanitizer: nothing is filtered by default, `filterTags`/`filterAttrs` remove only the configured names, URL schemes such as `javascript:` are not filtered, and the serializer escapes only attribute quotes and the `<` of text nodes. Re-serialized output derived from untrusted markup must be sanitized with an allowlist before serving. Resource limits: 64KB tokenizer chunks, 128KB cap on `script`/`style` content, bounded selector cache (100 entries) and capped repair warnings; there is no built-in limit on total input size or node count.
 
 ## Documentation
@@ -22,7 +24,9 @@ Security model: parsing is inert (no script execution, no network, no live DOM),
 - [DomParser](https://github.com/thednp/domparser/blob/master/src/parts/dom-parser.ts): Full DOM-like parser with filtering and validation
 - [DOM prototype](https://github.com/thednp/domparser/blob/master/src/parts/prototype.ts): Node creation, tree manipulation, serialization, selector integration
 - [Selector engine](https://github.com/thednp/domparser/blob/master/src/parts/selectors.ts): CSS selector matching with LRU cache (100 entries)
+- [Load](https://github.com/thednp/domparser/blob/master/src/parts/load.ts): Isomorphic fetch + extraction layer, exported as `@thednp/domparser/load` and from the main entry
 - [Tests](https://github.com/thednp/domparser/blob/master/test/index.test.ts): 100% coverage test suite
+- [Load tests](https://github.com/thednp/domparser/blob/master/test/load.test.ts): 100% coverage test suite for the load module
 
 ## Benchmarks
 

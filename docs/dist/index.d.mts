@@ -1,5 +1,6 @@
 import { ChildElementList, ChildLike, ChildNode, ChildNodeList, CommentLike, CommentNode, DOMNode, DOMNodeAttributes, DomParserOptions, DomParserRepair, DomParserResult, ElementAPI, GetAttributesOptions, HTMLToken, MatchFunction, MaybeChildNode, MaybeChildNodeList, NodeAPI, NodeLike, NodeLikeAttributes, ParseResult, ParserOptions, RootLike, RootNode, SelectorPart, TagAttr, TagNames, TextLike, TextNode, TextOrComment, TextToken, TokenizerOptions } from "./types-9cb7b389.mjs";
 import { createBasicNode, createDocument, createElement, createNode } from "./dom.mjs";
+import { FetchPageOptions, LoadError, Page, PageArticle, PageField, PageHeading, PageLink, PageScript, PageSpa, ParsePageOptions, ToTextOptions, fetchPage, parsePage } from "./load.mjs";
 import { Parser } from "./parser.mjs";
 import { DomParser } from "./dom-parser.mjs";
 export declare const ATTR_REGEX: RegExp;
@@ -180,5 +181,5 @@ export declare const selectorCache: Map<string, MatchFunction> & {
  */
 export declare const matchesSelector: (node: DOMNode, selector: string) => boolean;
 export declare const version: string;
-export { type ChildElementList, type ChildLike, type ChildNode, type ChildNodeList, type CommentLike, type CommentNode, type DOMNode, type DOMNodeAttributes, DomParser, type DomParserOptions, type DomParserRepair, type DomParserResult, type ElementAPI, type GetAttributesOptions, type HTMLToken, type MatchFunction, type MaybeChildNode, type MaybeChildNodeList, type NodeAPI, type NodeLike, type NodeLikeAttributes, type ParseResult, Parser, type ParserOptions, type RootLike, type RootNode, type SelectorPart, type TagAttr, type TagNames, type TextLike, type TextNode, type TextOrComment, type TextToken, type TokenizerOptions, createBasicNode, createDocument, createElement, createNode };
+export { type ChildElementList, type ChildLike, type ChildNode, type ChildNodeList, type CommentLike, type CommentNode, type DOMNode, type DOMNodeAttributes, DomParser, type DomParserOptions, type DomParserRepair, type DomParserResult, type ElementAPI, FetchPageOptions, type GetAttributesOptions, type HTMLToken, LoadError, type MatchFunction, type MaybeChildNode, type MaybeChildNodeList, type NodeAPI, type NodeLike, type NodeLikeAttributes, Page, PageArticle, PageField, PageHeading, PageLink, PageScript, PageSpa, ParsePageOptions, type ParseResult, Parser, type ParserOptions, type RootLike, type RootNode, type SelectorPart, type TagAttr, type TagNames, type TextLike, type TextNode, type TextOrComment, type TextToken, ToTextOptions, type TokenizerOptions, createBasicNode, createDocument, createElement, createNode, fetchPage, parsePage };
 //# sourceMappingURL=index.d.mts.map

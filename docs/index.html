@@ -354,6 +354,57 @@
         display: grid;
         gap: 0.35rem;
       }
+      .field-wrap[hidden] {
+        display: none;
+      }
+      .tabs-row {
+        margin-top: 0.25rem;
+      }
+
+      .url-row {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+      }
+
+      .url-row input {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+
+      .url-row .link {
+        flex: 0 0 auto;
+      }
+
+      .field-note {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.78rem;
+        line-height: 1.45;
+      }
+      .field-note a {
+        color: var(--accent);
+      }
+
+      .url-status {
+        display: block;
+        color: var(--muted);
+        font-size: 0.78rem;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+
+      .url-status[data-state="ok"] {
+        color: var(--accent);
+      }
+
+      .url-status[data-state="warn"] {
+        color: #ffd27a;
+      }
+
+      .url-status[data-state="error"] {
+        color: #ffb4b4;
+      }
 
       .toggle {
         display: inline-flex;
@@ -769,9 +820,10 @@
         <span class="eyebrow">live parser playground</span>
         <h1>Parse markup. <em>Inspect instantly.</em></h1>
         <p>
-          Paste HTML and switch between the lightweight <strong>Parser</strong> and the full
-          <strong>DomParser</strong> with selectors, attributes, and DOM manipulation. This demo
-          runs entirely on the same source powering the published package.
+          Paste HTML or fetch a page by URL, and switch between the lightweight
+          <strong>Parser</strong> and the full <strong>DomParser</strong> with selectors, attributes, and
+          DOM manipulation. This demo runs entirely on the same source powering the published
+          package.
         </p>
       </section>
 
@@ -811,8 +863,46 @@
             </div>
           </div>
 
-          <label class="field" for="input"> Paste HTML in Here </label>
-          <textarea id="input" name="input" spellcheck="false" aria-describedby="input-help">
+          <div class="tabs-row field-wrap">
+            <div class="segmented" role="radiogroup" aria-label="Input source">
+              <label>
+                <input type="radio" name="input-source" value="url" checked />
+                URL
+              </label>
+              <label>
+                <input type="radio" name="input-source" value="direct" />
+                Direct input
+              </label>
+            </div>
+          </div>
+
+          <div class="field-wrap" id="url-wrap">
+            <label class="field" for="page-url"> Page URL </label>
+            <div class="url-row">
+              <input
+                id="page-url"
+                name="page-url"
+                type="url"
+                spellcheck="false"
+                autocapitalize="off"
+                autocorrect="off"
+                value="https://cdn.jsdelivr.net/gh/thednp/domparser@master/docs/index.html"
+                aria-describedby="url-help"
+              />
+              <button class="link" id="fetch-url" type="button">Fetch</button>
+            </div>
+            <p class="field-note" id="url-help">
+              Fetches the page and loads its HTML below. The request runs from this browser, so
+              the site must allow cross-origin reads. The prefilled URL and
+              <a href="https://httpbin.org/html" target="_blank" rel="noreferrer">httpbin.org</a>
+              work; github.com does not — paste its page source in the Direct input tab instead.
+            </p>
+            <output id="url-status" class="url-status" role="status" aria-live="polite" hidden></output>
+          </div>
+
+          <div class="field-wrap" id="direct-wrap" hidden>
+            <label class="field" for="input"> Paste HTML in Here </label>
+            <textarea id="input" name="input" spellcheck="false" aria-describedby="input-help">
 <!doctype html>
 <html>
   <head>
@@ -852,7 +942,8 @@
   </body>
 </html>
           </textarea>
-          <p id="input-help" class="visually-hidden">Edit the HTML to update the parsed output.</p>
+            <p id="input-help" class="visually-hidden">Edit the HTML to update the parsed output.</p>
+          </div>
 
           <div class="field-wrap" id="query-wrap">
             <label class="field" for="query"> Query Selector </label>
@@ -927,19 +1018,38 @@
             >npm</a
           >.
         </p>
-        <span class="copyright">© 2026 thednp</span>
+        <span class="copyright">© 2027 thednp</span>
       </footer>
     </main>
 
+    <script type="importmap">
+    {
+      "imports": {
+        "@thednp/domparser/dom-parser": "./dist/dom-parser.mjs"
+      }
+    }
+    </script>
+
     <script type="module">
-      import { Parser, DomParser, escape, tokenize } from "./dist/index.js";
+      import { Parser, DomParser, escape, tokenize, fetchPage } from "./dist/index.mjs";
 
       const parsers = {
         Parser,
         DomParser,
       };
 
-      const radios = Array.from(document.getElementsByTagName("input"));
+      const radios = Array.from(document.getElementsByName("parser-type"));
+      const sourceRadios = Array.from(document.getElementsByName("input-source"));
+      const urlWrap = document.getElementById("url-wrap");
+      const directWrap = document.getElementById("direct-wrap");
+      const urlInput = document.getElementById("page-url");
+      const fetchButton = document.getElementById("fetch-url");
+      const urlStatus = document.getElementById("url-status");
+      const MAX_FETCH_CHARS = 400000;
+      let fetchedHtml = null;
+      const getInputSource = () =>
+        sourceRadios.find((radio) => radio.checked)?.value || "url";
+      const getInputHtml = () => (getInputSource() === "url" ? (fetchedHtml ?? "") : input.value);
       const [input] = document.getElementsByTagName("textarea");
       const [query] = document.getElementsByName("query");
       const output = document.getElementById("output");
@@ -1109,6 +1219,83 @@
         };
       }
 
+      function setUrlStatus(message, state) {
+        urlStatus.hidden = !message;
+        urlStatus.textContent = message;
+        if (state) urlStatus.dataset.state = state;
+        else delete urlStatus.dataset.state;
+      }
+
+      function formatBytes(value) {
+        if (value < 1024) return `${value} B`;
+        if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} kB`;
+        return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function setSource(source) {
+        urlWrap.hidden = source !== "url";
+        directWrap.hidden = source !== "direct";
+        if (source === "url" && fetchedHtml === null) {
+          setUrlStatus("Fetch a URL above — the parsed page will appear here.", "loading");
+        }
+        update();
+      }
+
+      async function fetchUrl() {
+        const url = urlInput.value.trim();
+        if (!url) {
+          setUrlStatus("Enter a URL first.", "error");
+          return;
+        }
+        let target;
+        try {
+          target = new URL(url);
+        } catch {
+          setUrlStatus("That is not a valid URL.", "error");
+          return;
+        }
+        if (target.protocol !== "http:" && target.protocol !== "https:") {
+          setUrlStatus("Only http and https URLs can be fetched.", "error");
+          return;
+        }
+        fetchButton.disabled = true;
+        setUrlStatus("Fetching…", "loading");
+        try {
+          const page = await fetchPage(target.href, { timeout: 15000 });
+          const html = page.html;
+          const truncated = html.length > MAX_FETCH_CHARS;
+          fetchedHtml = truncated ? html.slice(0, MAX_FETCH_CHARS) : html;
+          const parts = [`HTTP ${page.status}`, formatBytes(new Blob([html]).size)];
+          if (page.spa.framework) parts.push(`framework: ${page.spa.framework}`);
+          if (page.spa.shell) parts.push("client shell, no content in the served HTML");
+          if (page.title) parts.push(`“${page.title.slice(0, 80)}”`);
+          if (truncated) {
+            parts.push(
+              `truncated to ${MAX_FETCH_CHARS.toLocaleString()} characters — the page was too large for the playground`,
+            );
+          }
+          setUrlStatus(parts.join(" · "), truncated ? "warn" : "ok");
+          update();
+        } catch (error) {
+          if (error?.code === "timeout") {
+            setUrlStatus("Timed out after 15 seconds.", "error");
+          } else if (error?.code === "http-status") {
+            setUrlStatus(`HTTP ${error?.status ?? "error"} — the server responded with an error status.`, "warn");
+          } else if (error?.code === "content-type") {
+            setUrlStatus("That URL does not look like an HTML page (content-type guard).", "warn");
+          } else if (error?.code === "max-bytes") {
+            setUrlStatus("The response exceeded the 5 MB limit — the page was too large.", "warn");
+          } else {
+            setUrlStatus(
+              "Fetch failed — the site (e.g. github.com) did not allow the read (CORS). Paste the page's source in the Direct input tab instead.",
+              "error",
+            );
+          }
+        } finally {
+          fetchButton.disabled = false;
+        }
+      }
+
       function showError(error) {
         errorBanner.hidden = false;
         errorBanner.innerHTML = `<b>Parser error</b>${escape(error?.message || String(error))}`;
@@ -1256,7 +1443,7 @@ ${repairHtml}
             components,
             tags,
             repairs,
-          } = parsers[parserType](options).parseFromString(input.value);
+          } = parsers[parserType](options).parseFromString(getInputHtml());
           const elapsed = performance.now() - started;
           clearError();
 
@@ -1275,7 +1462,7 @@ ${repairHtml}
 
           const outputMode = outputViewRadios.find((radio) => radio.checked)?.value || "html";
           const tokensText =
-            outputMode === "tokens" ? formatTokens(input.value, preserve, decodeInput.checked) : "";
+            outputMode === "tokens" ? formatTokens(getInputHtml(), preserve, decodeInput.checked) : "";
 
           render({
             parserType,
@@ -1303,6 +1490,11 @@ ${repairHtml}
           button.textContent = testCase.label;
           button.title = testCase.note;
           button.addEventListener("click", () => {
+            const directRadio = sourceRadios.find((radio) => radio.value === "direct");
+            if (directRadio && getInputSource() === "url") {
+              directRadio.checked = true;
+              setSource("direct");
+            }
             input.value = testCase.html;
             for (const item of casesGrid.children) {
               item.dataset.active = item === button ? "true" : "false";
@@ -1351,6 +1543,16 @@ ${repairHtml}
 
       input.addEventListener("input", update);
       query.addEventListener("input", update);
+      sourceRadios.forEach((radio) =>
+        radio.addEventListener("change", () => setSource(radio.value)),
+      );
+      fetchButton.addEventListener("click", fetchUrl);
+      urlInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          fetchUrl();
+        }
+      });
       radios.forEach((radio) =>
         radio.addEventListener("change", () => {
           syncOptionState();
@@ -1391,6 +1593,9 @@ ${repairHtml}
       runAllButton.addEventListener("click", runAllCases);
       buildCases();
       syncOptionState();
+      if (getInputSource() === "url" && fetchedHtml === null) {
+        setUrlStatus("Fetch a URL above — the parsed page will appear here.", "loading");
+      }
       update();
 
       function syncOptionState() {

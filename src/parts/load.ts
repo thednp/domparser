@@ -1,5 +1,5 @@
 // load.ts
-import { DomParser } from "./dom-parser.ts";
+import { DomParser } from "@thednp/domparser/dom-parser";
 import type { DOMNode, RootNode } from "./types.d.ts";
 
 /**
@@ -36,7 +36,9 @@ export type PageScript = {
  * The single page application signals: the `shell` flag marks a
  * client rendered page whose content is not in the markup, the
  * `framework` and the `data` describe the well known embedded
- * payloads (Next.js, Nuxt, SvelteKit) when one is present.
+ * payloads (Next.js, Nuxt, SvelteKit) and the framework footprints
+ * (Astro, TanStack Start, Solid SSR) when one is present; the plain
+ * framework footprints carry no JSON payload, `data` stays `null`.
  */
 export type PageSpa = {
   shell: boolean;
@@ -65,12 +67,16 @@ export type ToTextOptions = {
 
 /**
  * Options of `parsePage`, the `url` is the base URL of the document
- * used to resolve relative links and the canonical URL.
+ * used to resolve relative links and the canonical URL. `decodeEntities`
+ * decodes the character references on parse and it defaults to true,
+ * the module exists to read text, pass false to keep the references,
+ * which is the default outside of this module.
  */
 export type ParsePageOptions = {
   url?: string;
   status?: number;
   redirected?: boolean;
+  decodeEntities?: boolean;
 };
 
 /**
@@ -208,10 +214,20 @@ const SNIFF_BYTES = 2048;
 const DEFAULT_TIMEOUT = 30000;
 const DEFAULT_MAX_BYTES = 5242880;
 
-const SPA_PAYLOADS: Array<[string, string]> = [
-  ["next", "#__NEXT_DATA__"],
-  ["nuxt", "#__NUXT_DATA__"],
-  ["sveltekit", "script[data-sveltekit]"],
+const isHeading = (tag: string): boolean => {
+  const code = tag.charCodeAt(1);
+  return tag.length === 2 && tag.charCodeAt(0) === 72 && code >= 49 && code <= 54;
+};
+const SPA_PAYLOADS: Array<{ name: string; selector: string; json?: boolean; includes?: string }> = [
+  { name: "next", selector: "#__NEXT_DATA__", json: true },
+  { name: "nuxt", selector: "#__NUXT_DATA__", json: true },
+  { name: "sveltekit", selector: "script[data-sveltekit]", json: true },
+  { name: "sveltekit", selector: "script", includes: "__sveltekit_" },
+  { name: "astro", selector: "astro-island" },
+  { name: "astro", selector: 'link[href^="/_astro/"]' },
+  { name: "tanstack", selector: "script[data-tsr-stream-part]" },
+  { name: "solid", selector: "[data-hk]" },
+  { name: "solid", selector: "script", includes: "_$HY" },
 ];
 
 const collapse = (value: string): string => value.replace(/\s+/g, " ");
@@ -235,25 +251,58 @@ const toText = (node: DOMNode | RootNode, options: ToTextOptions, base: string |
     out += value;
   };
   const breakLine = (): void => {
-    if (out && !out.endsWith("\n")) out = `${out.replace(/ +$/, "")}\n`;
+    if (!out || out.endsWith("\n")) return;
+    if (/(^|\n)(-|\d+\.)\s*$/.test(out)) return;
+    out = `${out.replace(/ +$/, "")}\n`;
   };
-  const linkText = (link: DOMNode): string => {
+  const blankLines = (count: number): void => {
+    if (!out.trim()) return;
+    out = out.replace(/ +$/, "");
+    let breaks = 0;
+    for (let i = out.length - 1; i >= 0 && out[i] === "\n"; i--, breaks++);
+    while (breaks < count + 1) {
+      out += "\n";
+      breaks++;
+    }
+  };
+  const linkText = (link: DOMNode, upper?: boolean): string => {
     const href = link.getAttribute("href") as string;
     const label = collapse(link.textContent).trim();
     const target = resolveHref(href, base);
-    if (!target) return label;
-    return label ? `[${label}](${target})` : `<${target}>`;
+    const shown = upper ? label.toUpperCase() : label;
+    if (!target) return shown;
+    if (target.startsWith("#")) return shown;
+    return shown ? `[${shown}](${target})` : `<${target}>`;
   };
-  const stack: Array<{ node: DOMNode | RootNode; pre: boolean }> = [{ node, pre: false }];
+  const stack: Array<{
+    node: DOMNode | RootNode;
+    pre: boolean;
+    li?: number;
+    upper?: boolean;
+    exit?: boolean;
+  }> = [{ node, pre: false }];
   while (stack.length) {
-    const { node: current, pre } = stack.pop() as {
+    const {
+      node: current,
+      pre,
+      li,
+      upper,
+      exit,
+    } = stack.pop() as {
       node: DOMNode | RootNode;
       pre: boolean;
+      li?: number;
+      upper?: boolean;
+      exit?: boolean;
     };
+    if (exit) {
+      blankLines(1);
+      continue;
+    }
     const name = current.nodeName;
     if (name === "#text") {
       const value = current.nodeValue as string;
-      append(pre ? value : collapse(value));
+      append(pre ? value : upper ? collapse(value).toUpperCase() : collapse(value));
       continue;
     }
     if (name === "#comment") continue;
@@ -266,20 +315,37 @@ const toText = (node: DOMNode | RootNode, options: ToTextOptions, base: string |
       continue;
     }
     if (markdown && tag === "A" && current.hasAttribute("href")) {
-      append(linkText(current as DOMNode));
+      append(linkText(current as DOMNode, upper));
       continue;
     }
     if (tag === "BR") {
       breakLine();
       continue;
     }
+    if (tag === "LI") out = out.replace(/(^|\n)(-|\d+\.)\s*$/, "$1");
     if (TEXT_BLOCK.has(tag)) breakLine();
-    if (tag === "LI") append("- ");
+    if (isHeading(tag)) {
+      blankLines(1);
+      stack.push({ node: current, pre: false, exit: true });
+    }
+    if (tag === "HR") append("---");
+    if (tag === "LI") append(li ? `${li}. ` : "- ");
     if (tag === "TD" || tag === "TH") append("  ");
     const childPre = pre || tag === "PRE";
+    const childUpper = (upper ?? false) || isHeading(tag);
     const kids = current.childNodes;
+    let fromEnd =
+      tag === "OL"
+        ? kids.reduce<number>((acc, kid) => (kid.nodeName === "LI" ? acc + 1 : acc), 0)
+        : 0;
     for (let i = kids.length - 1; i >= 0; i--) {
-      stack.push({ node: kids[i] as DOMNode, pre: childPre });
+      const kid = kids[i] as DOMNode;
+      stack.push({
+        node: kid,
+        pre: childPre,
+        upper: childUpper,
+        li: tag === "OL" && kid.nodeName === "LI" ? fromEnd-- : undefined,
+      });
     }
   }
   return out.replace(/\n{3,}/g, "\n\n").trim();
@@ -343,8 +409,7 @@ const collectMetrics = (
   return { metrics, best };
 };
 
-const parsePayload = (node: DOMNode | null): unknown => {
-  if (!node) return null;
+const parsePayload = (node: DOMNode): unknown => {
   try {
     return JSON.parse(node.textContent);
   } catch {
@@ -444,13 +509,14 @@ const createPage = (
       const shell = scriptCount > 0 && textLength < SHELL_MIN_CHARS;
       let framework: string | null = null;
       let data: unknown = null;
-      for (const [name, selector] of SPA_PAYLOADS) {
-        const parsed = parsePayload(root.querySelector(selector));
-        if (parsed !== null) {
-          framework = name;
-          data = parsed;
-          break;
-        }
+      for (const { name, selector, json, includes } of SPA_PAYLOADS) {
+        const node = includes
+          ? root.querySelectorAll(selector).find((entry) => entry.textContent.includes(includes))
+          : root.querySelector(selector);
+        if (!node) continue;
+        framework = name;
+        data = json ? parsePayload(node) : null;
+        break;
       }
       return { shell, framework, data };
     }),
@@ -478,7 +544,11 @@ export const parsePage = (html: string, options: ParsePageOptions = {}): Page =>
   if (typeof html !== "string") {
     throw LoadError("invalid-html", "1st parameter is not a string");
   }
-  const root = DomParser({ lenient: true, preserveWhitespace: true }).parseFromString(html).root;
+  const root = DomParser({
+    lenient: true,
+    preserveWhitespace: true,
+    decodeEntities: options.decodeEntities ?? true,
+  }).parseFromString(html).root;
   return createPage(root, html, {
     url: options.url ?? null,
     status: options.status,

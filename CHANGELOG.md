@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/), and this project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **The load module** — a new isomorphic, dependency-free fetch and extraction layer, exported as `@thednp/domparser/load` and re-exported from the main entry (~1.3kB gzipped over DomParser). `parsePage(html, { url })` turns an HTML string into a lazy, memoized `Page` view; `fetchPage(url, opts)` wraps it with a guarded transport: a timeout, a streamed response-size cap, an HTML content type guard, charset resolution (header, then `meta`, then UTF-8) and a `validateUrl` policy hook for SSRF defenses.
+  - `Page` accessors, all computed on first access and cached: `title`, `description`, `meta`, `links` (hrefs resolved against the page URL), `headings`, `article` (a text-density heuristic that scores `ARTICLE`/`MAIN` above their ancestors and penalizes link-dense/chrome content), `spa` and `scripts`, plus `$`/`$$` query sugar. `extract(fields)` reads the same accessors explicitly.
+  - `toText({ links: "markdown" })` renders block-aware text with anchors as `[label](href)`, images as `![alt](src)`, table rows on one line, lists with bullets or their own numbers, and headings in uppercase with one blank line before and after. Same-page `#anchor` links render as their bare label only. `toText()` without options renders plain text.
+  - `spa` detects an empty client-rendered shell and reports the framework footprint with its hydration payload when present: Next.js (`__NEXT_DATA__`), Nuxt (`__NUXT_DATA__`), SvelteKit (both the legacy `script[data-sveltekit]` marker and the `__sveltekit_<hash>` global), Astro (`<astro-island>` or `/_astro/` assets), TanStack Start (`script[data-tsr-stream-part]`) and Solid SSR (`data-hk` attributes or the `window._$HY` hydration script). The raw scripts stay available through `scripts` as the escape hatch.
+- **`/load` pack entry** — the load module ships through its own subpath export (`@thednp/domparser/load`) which keeps its `DomParser` import pointing at the `@thednp/domparser/dom-parser` subpath instead of bundling a second copy, and the main entry re-exports it for convenience.
+- **Entities decoded by default in the load module** — `parsePage` decodes the character references on parse (opt out with `decodeEntities: false`), mirroring the text-first nature of the module.
+- **`/load` in the demo** — the documentation demo page has a URL/Direct input tab selector; the URL tab fetches the page with `fetchPage` and shows the HTTP status, byte size, page title and detected SPA footprint in the status line, while the pasted markup path (Direct input) is unchanged. Same-source fetching only, sites without CORS headers (e.g. github.com) cannot be read by a browser and the demo says so.
+
+### Changed
+
+- **Table cells in `toText`** — the cells of a table row stay on one line separated by two spaces instead of breaking every cell onto its own line.
+- **Headings in `toText`** — headings render uppercase with a blank line before and after, matching common LLM-friendly documentation dumps.
+- **Lists in `toText`** — ordered lists keep their own numbers, an empty list item marker is dropped instead of producing a bare `-`/`1.` line.
+- **`<hr>` in `toText`** renders as a `---` separator.
+
+### Documentation
+
+- New **Page extraction (`@thednp/domparser/load`)** section in the README (fetch/parse example, the `Page` accessor list, SPA detection notes), `llms.txt` lists the new source file and the subpath, and the architecture map in `AGENTS.md` includes the module. The demo page showcases the load module end to end.
+
 ## [0.3.3] - 2026-12-30
 
 ### Changed

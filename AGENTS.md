@@ -9,6 +9,7 @@ This file contains information for AI agents working on this codebase.
 - **Parser** — Fast, minimal DOM tree creation (~2.1kB gzipped)
 - **DomParser** — Full DOM-like API with selectors, attributes, and manipulation (~6.1kB gzipped)
 - **DOM** — `Document`-like creation API (~3.7kB gzipped)
+- **load** — Isomorphic, dependency-free fetch and extraction layer, `@thednp/domparser/load` (~1.3kB over DomParser)
 
 ## Architecture
 
@@ -22,8 +23,10 @@ src/
     dom-parser.ts   — DomParser with filtering and DOM API
     prototype.ts    — DOM node creation, tree manipulation, serialization
     selectors.ts    — CSS selector engine with LRU cache
+    load.ts          — Isomorphic fetch + extraction layer (parsePage/fetchPage, lazy Page)
 test/
-  index.test.ts     — All tests (single file, 100% coverage)
+  index.test.ts     — Main test suite (100% coverage)
+  load.test.ts      — Load module tests
 bench/
   compare-parse.bench.ts    — Parser/DomParser vs jsdom, htmlparser2 and cheerio comparison
   compare-selectors.bench.ts — selector cache benchmark
@@ -58,6 +61,10 @@ pnpm bench:update-readme # Refresh the jsdom/htmlparser2/cheerio benchmark block
 - **Set-based filtering** — `selfClosingTags`, `unsafeTags`, `unsafeAttrs` use `Set` for O(1) lookup.
 
 ## Key Patterns
+
+### Lazy Page flow
+
+`fetchPage`/`parsePage` build a `RootNode` first, then a `Page` whose accessors are memoized through `Object.defineProperties` getters. All extractors (links, headings, article, spa) share the same tree; `toText` walks the raw text nodes.
 
 ### Node creation flow
 

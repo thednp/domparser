@@ -30,7 +30,9 @@ export type PageScript = {
  * The single page application signals: the `shell` flag marks a
  * client rendered page whose content is not in the markup, the
  * `framework` and the `data` describe the well known embedded
- * payloads (Next.js, Nuxt, SvelteKit) when one is present.
+ * payloads (Next.js, Nuxt, SvelteKit) and the framework footprints
+ * (Astro, TanStack Start, Solid SSR) when one is present; the plain
+ * framework footprints carry no JSON payload, `data` stays `null`.
  */
 export type PageSpa = {
   shell: boolean;
@@ -56,12 +58,16 @@ export type ToTextOptions = {
 };
 /**
  * Options of `parsePage`, the `url` is the base URL of the document
- * used to resolve relative links and the canonical URL.
+ * used to resolve relative links and the canonical URL. `decodeEntities`
+ * decodes the character references on parse and it defaults to true,
+ * the module exists to read text, pass false to keep the references,
+ * which is the default outside of this module.
  */
 export type ParsePageOptions = {
   url?: string;
   status?: number;
   redirected?: boolean;
+  decodeEntities?: boolean;
 };
 /**
  * Options of `fetchPage`, the `validateUrl` hook returns `false` to
