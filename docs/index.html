@@ -886,16 +886,17 @@
                 spellcheck="false"
                 autocapitalize="off"
                 autocorrect="off"
-                value="https://cdn.jsdelivr.net/gh/thednp/domparser@master/docs/index.html"
+                value="https://cdn.jsdelivr.net/gh/thednp/domparser@master/docs/example.html"
                 aria-describedby="url-help"
               />
               <button class="link" id="fetch-url" type="button">Fetch</button>
             </div>
             <p class="field-note" id="url-help">
               Fetches the page and loads its HTML below. The request runs from this browser, so
-              the site must allow cross-origin reads. The prefilled URL and
+              the site must allow cross-origin reads. The prefilled URL serves the example page —
+              the same markup as the Direct input tab — and
               <a href="https://httpbin.org/html" target="_blank" rel="noreferrer">httpbin.org</a>
-              work; github.com does not — paste its page source in the Direct input tab instead.
+              works too; github.com does not — paste its page source in the Direct input tab instead.
             </p>
             <output id="url-status" class="url-status" role="status" aria-live="polite" hidden></output>
           </div>

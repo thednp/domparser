@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- **RCDATA elements** — the content of a `<title>` or a `<textarea>` element is raw text per the HTML specification: the tags inside are not parsed and the character references are decoded like any other text. Previously the markup inside those elements became real elements (e.g. a page whose embedded sample contains `<Command>` reported phantom `Command`/`some-element` components).
 - **`innerText` keeps the trailing whitespace of a `<pre>` descendant** — the trailing whitespace of the last line is no longer trimmed when the line ends inside a `<pre>` (or `<textarea>`) element nested anywhere in the subtree (e.g. `<div><pre>  keep  </pre></div>` now yields `"  keep  "`). The same applies to a block separator that follows the `<pre>` element.
 
 ### Documentation

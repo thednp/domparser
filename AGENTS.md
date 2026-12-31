@@ -113,7 +113,9 @@ the comment nodes are not part of the text content.
 The tokenizer keeps three states that decide how a character is read:
 
 - **raw text** — the content of a `<script>` or a `<style>` element ends at its matching
-  closing tag only, the quotes and the backticks inside the content have no meaning;
+  closing tag only, the quotes and the backticks inside the content have no meaning. The
+  content of a `<title>` or a `<textarea>` element (RCDATA) works the same way, the tags
+  inside are not parsed and the character references are decoded like any other text;
 - **tag** — inside a tag only `"`, `'`, `<`, `=` and `>` can change the state, the rest is
   inert;
 - **attribute value** — the value of an attribute is quoted only when the quote follows the
@@ -125,7 +127,7 @@ The tokenizer keeps three states that decide how a character is read:
 - Framework: Vitest, node environment (run through `vp test`)
 - Coverage: Istanbul, 100% statements/branches/functions/lines target
 - All tests run against both `Parser` and `DomParser`
-- Edge cases include malformed HTML, self-closing tags, CDATA, comments, script/style content limits
+- Edge cases include malformed HTML, self-closing tags, CDATA, comments, script/style content limits, RCDATA elements
 
 ## Dependencies
 
@@ -142,7 +144,7 @@ Key devDependencies:
 1. **`this` binding** — `createElement`, `getElementById`, etc. must be called on the root node instance. Destructuring detaches `this`.
 2. **Tag case** — `nodeName` is always uppercase; `tagName` preserves original case. Use `toLowerCase()` for comparisons.
 3. **Self-closing tags** — Check both `isSC` flag AND `selfClosingTags` set. SVG `<path />` is valid but `<div />` is not.
-4. **Script/style content** — Tokenized as raw text up to 128KB limit. Content beyond limit is silently skipped. The raw text ends at the matching closing tag, the quotes inside the content have no meaning. The name of the closing tag must end at a delimiter, `</scriptx>` does not close a script.
+4. **Raw text content** — Tokenized as raw text up to 128KB limit. Content beyond limit is silently skipped. The raw text ends at the matching closing tag, the quotes inside the content have no meaning. The name of the closing tag must end at a delimiter, `</scriptx>` does not close a script. The content of a `<title>` or a `<textarea>` element (RCDATA) works the same way, the tags inside are not parsed and the character references are decoded like any other text.
 5. **Attribute quotes** — The value of an attribute is quoted only when the quote follows the equals sign. A `>` inside a quoted value does not end the tag, an unterminated quoted value drops the tag.
 6. **Whitespace** — The tokenizer drops the whitespace only text nodes and trims the text nodes, use `preserveWhitespace` to keep them.
 7. **Serializer** — The serializer never fabricates whitespace, the output of a document is not the source markup anymore, it is the tree. Attribute quotes and the `<` of text nodes are escaped on serialize (`&quot;`, `&lt;`), the content of `script`/`style` stays raw. The parser is not a sanitizer.

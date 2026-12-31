@@ -324,6 +324,8 @@ HTML_WHITESPACE[32] = 1;
 const isHtmlWhitespace = (code) => code < 256 && HTML_WHITESPACE[code] === 1;
 const SCRIPT_TAG = "script";
 const STYLE_TAG = "style";
+const TITLE_TAG = "title";
+const TEXTAREA_TAG = "textarea";
 const PRE_TAG = "pre";
 /**
 * Compares a source character with a lowercase ASCII letter, the comparison
@@ -447,6 +449,7 @@ const tokenize = (html, options = {}) => {
 	let inComment = false;
 	let inStyleScript = false;
 	let scriptEndTag = "";
+	let rawEntities = false;
 	let currentChunkStart = 0;
 	let afterEquals = false;
 	let done = false;
@@ -459,9 +462,10 @@ const tokenize = (html, options = {}) => {
 				if (char === 60 && isClosingTag(html, i, scriptEndTag)) {
 					if (i - scriptStart < maxScriptSize) {
 						const content = html.slice(scriptStart, i);
+						const value = preserveWhitespace ? content : content.trim();
 						tokens.push({
 							tokenType: "text",
-							value: preserveWhitespace ? content : content.trim(),
+							value: rawEntities ? maybeDecode(value) : value,
 							isSC: false
 						});
 					}
@@ -549,11 +553,15 @@ const tokenize = (html, options = {}) => {
 				if (firstCode === 115 || firstCode === 83) {
 					if (isTagToken(token, SCRIPT_TAG)) startSpecialTag = SCRIPT_TAG;
 					else if (isTagToken(token, STYLE_TAG)) startSpecialTag = STYLE_TAG;
+				} else if (firstCode === 116 || firstCode === 84) {
+					if (isTagToken(token, TITLE_TAG)) startSpecialTag = TITLE_TAG;
+					else if (isTagToken(token, TEXTAREA_TAG)) startSpecialTag = TEXTAREA_TAG;
 				}
 				if (startSpecialTag && !token.endsWith("/")) {
 					inStyleScript = true;
 					scriptEndTag = startSpecialTag;
 					scriptStart = i + 1;
+					rawEntities = startSpecialTag !== SCRIPT_TAG && startSpecialTag !== STYLE_TAG;
 				}
 				const isDocType = firstCode === 33 && isDoctype(token);
 				if (token) {
@@ -584,7 +592,7 @@ const tokenize = (html, options = {}) => {
 	const lastToken = preserveWhitespace ? tail : trim(tail);
 	if (lastToken) tokens.push({
 		tokenType: "text",
-		value: inStyleScript ? lastToken : maybeDecode(lastToken),
+		value: inStyleScript && !rawEntities ? lastToken : maybeDecode(lastToken),
 		isSC: false
 	});
 	return tokens;

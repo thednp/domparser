@@ -1072,6 +1072,59 @@ describe(`Test DOMParser`, () => {
     expect(mixedCase.root.childNodes[1].nodeValue).toEqual("b");
   });
 
+  test(`Test RCDATA elements`, () => {
+    // the content of a title or a textarea is RCDATA, only the matching
+    // closing tag ends it, the tags inside it are not parsed
+    const title = DomParser().parseFromString(`<title><b>not bold</b></title><p>after</p>`);
+    expect(title.root.all).toHaveLength(2);
+    expect((title.root.children[0].childNodes[0] as TextNode).nodeValue).toEqual("<b>not bold</b>");
+    expect(title.root.children[1].tagName).toEqual("p");
+
+    const textarea = DomParser().parseFromString(
+      `<div><textarea><Command id="c">text</Command></textarea></div>`,
+    );
+    expect(textarea.root.all).toHaveLength(2);
+    expect(textarea.root.children[0].children[0].tagName).toEqual("textarea");
+    expect((textarea.root.children[0].children[0].childNodes[0] as TextNode).nodeValue).toEqual(
+      `<Command id="c">text</Command>`,
+    );
+
+    // the character references are decoded like any other text when the
+    // entities are decoded, and stay as they are when they are not
+    const decoded = DomParser({ decodeEntities: true }).parseFromString(
+      `<title>&amp; &#65; &lt;title&gt;</title>`,
+    );
+    expect((decoded.root.children[0].childNodes[0] as TextNode).nodeValue).toEqual("& A <title>");
+    const raw = DomParser().parseFromString(`<title>&amp;</title>`);
+    expect((raw.root.children[0].childNodes[0] as TextNode).nodeValue).toEqual("&amp;");
+
+    // the content of a script stays raw when the entities are decoded
+    const script = DomParser({ decodeEntities: true }).parseFromString(
+      `<script>a &amp;&amp; b</script>`,
+    );
+    expect((script.root.children[0].childNodes[0] as TextNode).nodeValue).toEqual("a &amp;&amp; b");
+
+    // an unterminated RCDATA element keeps its text, the references are decoded
+    const unterminated = DomParser({ lenient: true, decodeEntities: true }).parseFromString(
+      `<textarea>a &amp; b`,
+    );
+    expect((unterminated.root.children[0].childNodes[0] as TextNode).nodeValue).toEqual("a & b");
+
+    // the closing tag of an RCDATA element is matched case insensitively
+    const upper = DomParser().parseFromString(`<TITLE>a</TITLE>b`);
+    expect(upper.root.children[0].tagName).toEqual("TITLE");
+    expect(upper.root.childNodes[1].nodeValue).toEqual("b");
+
+    // a longer name that starts with the same letters is not an RCDATA tag
+    const longer = DomParser().parseFromString(`<titled>a</titled>b`);
+    expect(longer.root.children[0].tagName).toEqual("titled");
+    expect(longer.root.childNodes[1].nodeValue).toEqual("b");
+
+    const longerTextarea = DomParser().parseFromString(`<textareax>a</textareax>b`);
+    expect(longerTextarea.root.children[0].tagName).toEqual("textareax");
+    expect(longerTextarea.root.childNodes[1].nodeValue).toEqual("b");
+  });
+
   test(`Test edge cases`, () => {
     // @ts-expect-error - this is normal
     expect(escape(null)).toEqual("");

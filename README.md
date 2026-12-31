@@ -571,7 +571,7 @@ console.log(doc.querySelector("p")?.textContent);
 // > "Fish & Chips"
 ```
 
-The content of `script` and `style` elements is raw text and is not decoded, and named HTML entities outside the XML set (such as `&copy;`) are kept as they are. The same option is available for the lightweight `Parser`, for the tokenizer (`tokenize(html, { decodeEntities: true })`, text tokens only) and as the exported `decodeEntities` helper.
+The content of `script` and `style` elements is raw text and is not decoded, the content of `title` and `textarea` elements is RCDATA and the references are decoded like any other text, and named HTML entities outside the XML set (such as `&copy;`) are kept as they are. The same option is available for the lightweight `Parser`, for the tokenizer (`tokenize(html, { decodeEntities: true })`, text tokens only) and as the exported `decodeEntities` helper.
 
 ### Some caveats
 
@@ -1487,9 +1487,10 @@ The tokenizer accepts the following options:
 | `preserveWhitespace` | `false`  | keep the whitespace only text nodes and the original whitespace |
 | `decodeEntities`     | `false`  | decode the character references of the text tokens              |
 
-The tokenizer follows the HTML specification for the raw text elements and for the quoted attribute values:
+The tokenizer follows the HTML specification for the raw text elements (`script`, `style`), the RCDATA elements (`title`, `textarea`) and for the quoted attribute values:
 
 - the content of a `<script>` or a `<style>` element ends at its matching closing tag, the quotes and the backticks inside the content have no meaning;
+- the content of a `<title>` or a `<textarea>` element (RCDATA) ends at its matching closing tag and the tags inside it are not parsed, the character references are decoded like any other text;
 - the name of a tag is compared case insensitively;
 - a `>` inside a quoted attribute value does not end the tag, the attributes of the tag are kept.
 
@@ -1653,7 +1654,7 @@ This parser uses an efficient chunking strategy to handle large HTML documents:
 - Processes HTML in 64kB chunks to optimize memory usage
 - Limits inline `<script>` and `<style>` content to 128kB
 - Skips content beyond the limit while maintaining valid HTML structure
-- Treats the content of a `<script>` or a `<style>` element as raw text, it ends at the matching closing tag only, the quotes and the backticks inside the content have no meaning
+- Treats the content of a `<script>` or a `<style>` element as raw text and the content of a `<title>` or a `<textarea>` element (RCDATA) the same way, it ends at the matching closing tag only and the tags inside have no meaning
 - Perfect for most web documents while preventing memory issues
 
 For larger scripts and styles, consider using external files with `src` or `href` attributes.

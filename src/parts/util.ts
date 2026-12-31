@@ -428,6 +428,8 @@ const isHtmlWhitespace = (code: number): boolean => code < 256 && HTML_WHITESPAC
 
 const SCRIPT_TAG = "script";
 const STYLE_TAG = "style";
+const TITLE_TAG = "title";
+const TEXTAREA_TAG = "textarea";
 const PRE_TAG = "pre";
 
 /**
@@ -562,7 +564,9 @@ export const tokenize = (html: string, options: TokenizerOptions = {}): HTMLToke
     decodeEntities: decode = false,
   } = options;
   // the character references of the text tokens are decoded on request, the
-  // content of script and style elements is raw text and stays as it is
+  // content of script and style elements is raw text and stays as it is, the
+  // content of title and textarea elements is RCDATA and the references are
+  // decoded on request like any other text
   const maybeDecode = (value: string): string => (decode ? decodeEntities(value) : value);
 
   const tokens: HTMLToken[] = [];
@@ -578,6 +582,7 @@ export const tokenize = (html: string, options: TokenizerOptions = {}): HTMLToke
   let inComment = false;
   let inStyleScript = false;
   let scriptEndTag = "";
+  let rawEntities = false;
   let currentChunkStart = 0;
   let afterEquals = false;
   let done = false;
@@ -593,14 +598,15 @@ export const tokenize = (html: string, options: TokenizerOptions = {}): HTMLToke
       const char = html.charCodeAt(i);
 
       if (inStyleScript) {
-        // the content of a script or a style is raw text, only the matching
+        // the content of a raw text element is raw text, only the matching
         // closing tag ends it, the quotes and the backticks have no meaning
         if (char === 60 && isClosingTag(html, i, scriptEndTag)) {
           if (i - scriptStart < maxScriptSize) {
             const content = html.slice(scriptStart, i);
+            const value = preserveWhitespace ? content : content.trim();
             tokens.push({
               tokenType: "text",
-              value: preserveWhitespace ? content : content.trim(),
+              value: rawEntities ? maybeDecode(value) : value,
               isSC: false,
             });
           }
@@ -716,11 +722,16 @@ export const tokenize = (html: string, options: TokenizerOptions = {}): HTMLToke
           // 0x73 | "s" | 0x53 | "S" | script or style tag
           if (isTagToken(token, SCRIPT_TAG)) startSpecialTag = SCRIPT_TAG;
           else if (isTagToken(token, STYLE_TAG)) startSpecialTag = STYLE_TAG;
+        } else if (firstCode === 116 || firstCode === 84) {
+          // 0x74 | "t" | 0x54 | "T" | title or textarea tag
+          if (isTagToken(token, TITLE_TAG)) startSpecialTag = TITLE_TAG;
+          else if (isTagToken(token, TEXTAREA_TAG)) startSpecialTag = TEXTAREA_TAG;
         }
         if (startSpecialTag && !token.endsWith("/")) {
           inStyleScript = true;
           scriptEndTag = startSpecialTag;
           scriptStart = i + 1;
+          rawEntities = startSpecialTag !== SCRIPT_TAG && startSpecialTag !== STYLE_TAG;
         }
 
         const isDocType = firstCode === 33 && isDoctype(token);
@@ -766,7 +777,7 @@ export const tokenize = (html: string, options: TokenizerOptions = {}): HTMLToke
   if (lastToken) {
     tokens.push({
       tokenType: "text",
-      value: inStyleScript ? lastToken : maybeDecode(lastToken),
+      value: inStyleScript && !rawEntities ? lastToken : maybeDecode(lastToken),
       isSC: false,
     });
   }

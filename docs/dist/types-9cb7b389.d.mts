@@ -169,7 +169,9 @@ export interface TokenizerOptions {
    * Decode the character references of the text tokens: the named XML
    * entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`, `&apos;`) and the numeric
    * references (decimal and hexadecimal). The content of script and style
-   * elements is raw text and is not decoded.
+   * elements is raw text and is not decoded, the content of title and
+   * textarea elements is RCDATA and the references are decoded like any
+   * other text.
    * Default: `false`, the references are passed through as they are.
    */
   decodeEntities?: boolean;
@@ -221,7 +223,9 @@ export type DomParserOptions = {
    * Decode the character references of the text nodes and the attribute
    * values: the named XML entities (`&amp;`, `&lt;`, `&gt;`, `&quot;`,
    * `&apos;`) and the numeric references (decimal and hexadecimal). The
-   * content of script and style elements is raw text and is not decoded.
+   * content of script and style elements is raw text and is not decoded,
+   * the content of title and textarea elements is RCDATA and the references
+   * are decoded like any other text.
    * Default: `false`, the references are passed through as they are.
    */
   decodeEntities: boolean;
