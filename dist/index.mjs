@@ -4,7 +4,7 @@ import { LoadError, fetchPage, parsePage } from "./load.mjs";
 import { Parser } from "./parser.mjs";
 import { DomParser } from "./dom-parser.mjs";
 // src/index.ts
-const version = "0.3.3";
+const version = "0.4.0";
 export { ATTR_REGEX, DOM_ERROR, DomParser, LoadError, Parser, charCodeAt, createBasicNode, createDocument, createElement, createNode, decodeEntities, defineProperties, defineProperty, endsWith, escape, fetchPage, fromCharCode, getAttributes, getBaseAttributes, getTagCase, getTagName, isNode, isObj, isPrimitive, isRoot, isTag, matchesSelector, parsePage, selectorCache, selfClosingTags, startsWith, toLowerCase, toUpperCase, tokenize, trim, version };
 
 //# sourceMappingURL=index.mjs.map

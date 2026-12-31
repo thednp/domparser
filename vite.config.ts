@@ -71,9 +71,7 @@ export default defineConfig({
         dom: resolve(__dirname, "src/parts/prototype.ts"),
         load: resolve(__dirname, "src/parts/load.ts"),
       },
-      deps: {
-        neverBundle: ["@thednp/domparser/dom-parser"],
-      },
+
       target: "esnext",
       sourcemap: true,
       dts: {

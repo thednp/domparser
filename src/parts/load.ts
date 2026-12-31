@@ -1,5 +1,5 @@
 // load.ts
-import { DomParser } from "@thednp/domparser/dom-parser";
+import { DomParser } from "./dom-parser.ts";
 import type { DOMNode, RootNode } from "./types.d.ts";
 
 /**
