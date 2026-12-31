@@ -209,7 +209,9 @@ const ARTICLE_NEGATIVE =
   /nav|menu|sidebar|footer|header|comment|promo|related|social|shar|breadcrumb|widget|banner|ads?-|carousel|subscribe/i;
 
 const ARTICLE_MIN_CHARS = 200;
-const SHELL_MIN_CHARS = 250;
+// calibrated against live pages: rendered shells carry under ~20 visible characters
+// (bsky.app ≈ 19), the static example page in the docs carries 105
+const SHELL_MIN_CHARS = 50;
 const SNIFF_BYTES = 2048;
 const DEFAULT_TIMEOUT = 30000;
 const DEFAULT_MAX_BYTES = 5242880;

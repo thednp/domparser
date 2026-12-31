@@ -269,6 +269,13 @@ describe(`parsePage`, () => {
     expect(page.spa).toEqual({ shell: true, framework: null, data: null });
   });
 
+  test(`a small static page is not a shell`, () => {
+    const page = parsePage(
+      `<html><head><title>Example</title></head><body><h1>Sample</h1><p>A short but real static page with some actual content.</p><script src="/a.js"></script></body></html>`,
+    );
+    expect(page.spa.shell).toBe(false);
+  });
+
   test(`marks content pages as not a shell`, () => {
     const page = parsePage(
       `<body><p>${"Server rendered content. ".repeat(20)}</p><script src="/a.js"></script></body>`,

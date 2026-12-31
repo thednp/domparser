@@ -26,6 +26,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 ### Fixed
 
+- **Small static pages are no longer reported as SPA shells** — the `spa.shell` heuristic threshold dropped from 250 to 50 visible characters, the static example page shipped with the docs demo (105 visible characters) no longer reports `shell: true`, while rendered shells with almost no text (e.g. bsky.app ≈ 19 characters) still do.
 - **RCDATA elements** — the content of a `<title>` or a `<textarea>` element is raw text per the HTML specification: the tags inside are not parsed and the character references are decoded like any other text. Previously the markup inside those elements became real elements (e.g. a page whose embedded sample contains `<Command>` reported phantom `Command`/`some-element` components).
 - **`innerText` keeps the trailing whitespace of a `<pre>` descendant** — the trailing whitespace of the last line is no longer trimmed when the line ends inside a `<pre>` (or `<textarea>`) element nested anywhere in the subtree (e.g. `<div><pre>  keep  </pre></div>` now yields `"  keep  "`). The same applies to a block separator that follows the `<pre>` element.
 
