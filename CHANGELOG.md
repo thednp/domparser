@@ -34,6 +34,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - New **Page extraction (`@thednp/domparser/load`)** section in the README (fetch/parse example, the `Page` accessor list, SPA detection notes), `llms.txt` lists the new source file and the subpath, and the architecture map in `AGENTS.md` includes the module. The demo page showcases the load module end to end.
 - The README, `AGENTS.md` and `llms.txt` now describe `textContent` as a raw concatenation (native parity) and the `innerText` preformatted handling, and the features list no longer advertises `textContent` as block aware serialization.
+- `SECURITY.md` and the README's **Security & Sanitization** section document the `@thednp/domparser/load` subpath: `fetchPage` makes the network request for you behind a guarded transport (30s timeout, 5MB streamed cap, content-type check), never executes markup, and its `validateUrl` policy hook is a pre-request check only — redirects are followed transparently, so SSRF exposure from untrusted URLs needs egress rules at the network layer, not just the hook (noted honestly, with the supported limits).
 
 ## [0.3.3] - 2026-12-30
 

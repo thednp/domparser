@@ -598,6 +598,7 @@ import { fetchPage, parsePage } from "@thednp/domparser/load";
 
 // fetch + parse in one call (guarded transport: timeout, size cap, charset, content type, validateUrl hook)
 const page = await fetchPage("https://example.com/docs", { timeout: 15000 });
+// the URL comes from untrusted input? see the SSRF note in the Security & Sanitization section below
 
 page.title; // lazy, memoized
 page.description; // <meta name="description"> or og:description
@@ -620,7 +621,7 @@ The documentation site ships a live demo on its front page: paste markup in the 
 
 ### Security & Sanitization
 
-**Threat model.** Parsing is inert: the parser never executes scripts, never touches the network or a live DOM, and contains no `eval`. A parsed tree is plain data, so parsing and querying untrusted markup is safe within the resource limits below. Risk starts where the tree is turned back into something executable or rendered — serialized markup served to a browser, values copied into generated code, or URLs followed by your application.
+**Threat model.** The core parser is inert: it never executes scripts, never touches the network or a live DOM, and contains no `eval`. A parsed tree is plain data, so parsing and querying untrusted markup is safe within the resource limits below. Risk starts where the tree is turned back into something executable or rendered — serialized markup served to a browser, values copied into generated code, or URLs followed by your application. The `@thednp/domparser/load` module never executes markup either, but `fetchPage` makes the network request for you — if the URL comes from untrusted input, treat it as an SSRF risk (see below).
 
 **The parser is not a sanitizer.** Nothing is filtered by default. `filterTags`/`filterAttrs` remove only the names you configure (see the example in [DomParser - Create DOM from HTML](#domparser---create-dom-from-html) for a denylist of common XSS vectors), and a denylist is never complete protection on its own. For markup that came from untrusted sources and will be served or inserted into a page, sanitize with an allowlist at that layer (for example DOMPurify on the serving side, or an allowlist check in `onNodeCallback`). URL schemes are not filtered either: `javascript:` and `data:text/html` hrefs pass through unless you remove the attributes or validate the schemes yourself.
 
@@ -630,7 +631,9 @@ The documentation site ships a live demo on its front page: paste markup in the 
 | Parse + re-serialize to serve HTML | Medium–High | Filter with `filterTags`/`filterAttrs` **and** sanitize with an allowlist before serving. The serializer escapes `"` in attribute values and `<` in text nodes, but passes `&` through (entities are not decoded by default), so it is not a substitute for sanitization. |
 | Generate code from parsed values   | Medium      | Quote and escape every value you emit (for example `JSON.stringify`), decode entities with the opt-in `decodeEntities` option or the exported helper where decoded text is expected, and validate URL schemes.                                                            |
 
-**Resource limits.** The tokenizer reads the source in 64KB chunks and caps `script`/`style` content at 128KB (`maxScriptSize`), the selector cache is bounded (100 entries) and lenient-mode warnings are capped (the first 10 repairs, then one summary line). There is no built-in limit on the total input size or the resulting node count — impose your own size limit on untrusted input before parsing.
+**SSRF.** `fetchPage` (`@thednp/domparser/load`) follows redirects transparently (`redirect: "follow"`). The `validateUrl` policy hook runs before the request and rejects the URL (`url-rejected`) when it returns `false`, but redirects are not re-validated — a policy built on the hook alone does not stop a redirect to an internal address. If the URL derives from untrusted input, enforce egress rules at the network layer (ideally a host allowlist you control) and treat `validateUrl` as a first-line check, not as the whole defense. The transport enforces a timeout (30s default), a streamed response-size cap (5MB default), a content-type check (`text/html`, `text/xhtml+xml` and other `text/*` responses are accepted) and an optional URL policy hook — tunable via `timeout` and `maxBytes`. Fetched content is untrusted markup: it is parsed inertly, but the same sanitization rules apply when you re-serve it or hand extracted values to a renderer.
+
+**Resource limits.** The tokenizer reads the source in 64KB chunks and caps raw text element content (`script`, `style`, `title`, `textarea`) at 128KB (`maxScriptSize`), the selector cache is bounded (100 entries) and lenient-mode warnings are capped (the first 10 repairs, then one summary line). There is no built-in limit on the total input size or the resulting node count — impose your own size limit on untrusted input before parsing.
 
 See [SECURITY.md](https://github.com/thednp/domparser/blob/master/SECURITY.md) for how to report a vulnerability.
 
