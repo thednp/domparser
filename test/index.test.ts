@@ -905,9 +905,15 @@ describe(`Test DOMParser`, () => {
     const list = parse("<ul><li>one</li><li>two</li></ul>");
     expect(list.outerHTML).toEqual("<ul>\n  <li>one</li>\n  <li>two</li>\n</ul>");
 
-    // text after a block level child starts a new line
+    // text after a block level child is concatenated, with no separators
     const mixed = parse("<div><p>a</p>tail<span>b</span></div>");
-    expect(mixed.textContent).toEqual("a\ntailb");
+    expect(mixed.textContent).toEqual("atailb");
+
+    // a line break element contributes no text
+    expect(parse("<div>line1<br>line2</div>").textContent).toEqual("line1line2");
+
+    // a script element contributes its text, with no separators around it
+    expect(parse("<div>a<script>var x=1;</script>b</div>").textContent).toEqual("avar x=1;b");
 
     // comments are not serialized
     const commented = parse("<div><!-- c --><span>a</span></div>");
@@ -960,6 +966,24 @@ describe(`Test DOMParser`, () => {
     const div = doc.root.children[0];
     div.appendChild(doc.root.createTextNode("  spaced"));
     expect(div.innerText).toEqual("spaced");
+
+    // whitespace-only text between blocks is dropped
+    expect(parse("<div>\n  <p>a</p>\n</div>").innerText).toEqual("a");
+
+    // a whitespace-only text node at a line boundary renders nothing
+    const preserved = DomParser({ preserveWhitespace: true }).parseFromString(
+      "<div>a<br>   </div>",
+    );
+    expect(preserved.root.children[0].innerText).toEqual("a\n");
+
+    // the whitespace of a preformatted block inside a regular node is kept
+    expect(parse("<div><pre>  keep  </pre></div>").innerText).toEqual("  keep  ");
+
+    // a preformatted block followed by a block keeps its trailing whitespace
+    expect(parse("<div><pre>x </pre><p>z</p></div>").innerText).toEqual("x \nz");
+
+    // a preformatted block inside a block starts its own line and keeps its trailing whitespace
+    expect(parse("<p>a<pre>b </pre></p>").innerText).toEqual("a\nb ");
   });
 
   test(`Test preformatted nodes`, () => {
@@ -1078,7 +1102,7 @@ describe(`Test DOMParser`, () => {
     expect(
       DomParser().parseFromString("<html><h1>This is<br>title</h1></html>").root.documentElement
         ?.textContent,
-    ).toContain("\n");
+    ).toEqual("This istitle");
 
     type AdvancedNode = DOMNode & { classList?: "string" };
     const myNodes: AdvancedNode[] = [];

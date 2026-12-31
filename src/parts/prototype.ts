@@ -562,53 +562,26 @@ const deregisterSubtree = (child: ChildNode, ownerDocument?: RootNode) => {
 };
 
 /**
- * Generates text string from node's children textContent.
- * The comment nodes are not part of the text content, the same way the
- * native DOM API does it. The walk is iterative, the depth of the tree
- * cannot overflow the stack.
- * @param node The node whose children to stringify
+ * Generates the raw text content of a node, the same way the native DOM API
+ * does it: the text of the descendant nodes is concatenated, with no
+ * separators, the script and style elements contribute their text and the
+ * comment nodes are not part of the text content. The walk is iterative,
+ * the depth of the tree cannot overflow the stack.
+ * @param node The node to stringify
  * @returns textContent string
  */
-type TextTask = { kind: "node"; node: ChildNode } | { kind: "raw"; value: string };
-
 const textContent = (node: ChildNode): string => {
+  if (!isTag(node)) return node.nodeValue;
   const parts: string[] = [];
-  const stack: TextTask[] = [{ kind: "node", node }];
+  const stack: ChildNode[] = [node];
 
   while (stack.length) {
-    const task = stack.pop() as TextTask;
-    if (task.kind === "raw") {
-      parts.push(task.value);
-      continue;
-    }
-    const current = task.node;
+    const current = stack.pop() as ChildNode;
     if (!isTag(current)) {
-      parts.push(current.nodeValue);
+      if (current.nodeName !== "#comment") parts.push(current.nodeValue);
       continue;
     }
-    if (current.nodeName === "BR") {
-      parts.push("\n");
-      continue;
-    }
-    const { childNodes } = current;
-    if (!childNodes.length) continue;
-
-    // build the child sequence in order, then push it reversed: a line break
-    // is only added around block level children, inline children keep the
-    // text together
-    const sequence: TextTask[] = [];
-    let previousBlock = false;
-    let first = true;
-    for (let i = 0; i < childNodes.length; i++) {
-      const child = childNodes[i];
-      if (child.nodeName === "#comment") continue;
-      const block = isBlockTag(child);
-      if (!first && (previousBlock || block)) sequence.push({ kind: "raw", value: "\n" });
-      sequence.push({ kind: "node", node: child });
-      previousBlock = block;
-      first = false;
-    }
-    for (let i = sequence.length - 1; i >= 0; i--) stack.push(sequence[i]);
+    for (let i = current.childNodes.length - 1; i >= 0; i--) stack.push(current.childNodes[i]);
   }
 
   return parts.join("");
@@ -645,25 +618,29 @@ type InnerTextTask =
   | { kind: "trim" };
 
 const innerText = (node: DOMNode, preserve: boolean): string => {
-  const rootKeep = preserve || node.nodeName === "PRE" || node.nodeName === "TEXTAREA";
   let output = "";
+  let keepTail = false;
   const stack: InnerTextTask[] = [{ kind: "node", node, preserve }];
 
   while (stack.length) {
     const task = stack.pop() as InnerTextTask;
 
     if (task.kind === "sep") {
-      output = trimLineEnd(output);
+      if (!keepTail) output = trimLineEnd(output);
       if (output && !output.endsWith("\n")) output += "\n";
+      keepTail = false;
       continue;
     }
     if (task.kind === "trim") {
-      output = trimLineEnd(output);
+      if (!keepTail) output = trimLineEnd(output);
       continue;
     }
     if (task.kind === "text") {
       const text = task.keep ? task.value : collapseWhitespace(task.value);
-      output += !task.keep && (!output || output.endsWith("\n")) ? text.replace(/^\s+/, "") : text;
+      const stripped =
+        !task.keep && (!output || output.endsWith("\n")) ? text.replace(/^\s+/, "") : text;
+      output += stripped;
+      if (stripped) keepTail = task.keep && /[^\S\n]$/.test(stripped);
       continue;
     }
 
@@ -672,6 +649,7 @@ const innerText = (node: DOMNode, preserve: boolean): string => {
     if (nodeName === "SCRIPT" || nodeName === "STYLE") continue;
     if (nodeName === "BR") {
       output += "\n";
+      keepTail = false;
       continue;
     }
     if (!childNodes.length) continue;
@@ -704,7 +682,7 @@ const innerText = (node: DOMNode, preserve: boolean): string => {
     for (let i = sequence.length - 1; i >= 0; i--) stack.push(sequence[i]);
   }
 
-  return rootKeep ? output : trimLineEnd(output);
+  return keepTail ? output : trimLineEnd(output);
 };
 
 /**

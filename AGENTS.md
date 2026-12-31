@@ -101,9 +101,12 @@ option repairs the imbalances instead of throwing, every repair is reported thro
 
 ### Serialization flow
 
-`innerHTML`/`outerHTML`/`textContent`/`innerText` are block aware: only the block level
+`innerHTML`/`outerHTML`/`innerText` are block aware: only the block level
 children (`BLOCK_TAGS`) break the text flow and start their own line, the inline
-children are serialized without any whitespace between them.
+children are serialized without any whitespace between them. `textContent`
+matches the native DOM API: the text of the descendant nodes is concatenated,
+with no separators, the script and style elements contribute their text and
+the comment nodes are not part of the text content.
 
 ### Tokenizer states
 

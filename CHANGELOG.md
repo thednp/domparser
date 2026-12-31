@@ -22,10 +22,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - **Headings in `toText`** — headings render uppercase with a blank line before and after, matching common LLM-friendly documentation dumps.
 - **Lists in `toText`** — ordered lists keep their own numbers, an empty list item marker is dropped instead of producing a bare `-`/`1.` line.
 - **`<hr>` in `toText`** renders as a `---` separator.
+- **BREAKING `textContent` now matches the native DOM API** — the property concatenates the raw text of the descendant nodes with no separators or line breaks, the script and style elements contribute their text and the comment nodes are not part of the text content. The block level boundaries and the `<br>` elements no longer insert line breaks; the previous line-oriented output is what `innerText` is for. Code that relied on the line breaks of the old `textContent` (e.g. `<p>a</p>tail<span>b</span>` producing `"a\ntailb"`) must switch to `innerText` or `toText()`.
+
+### Fixed
+
+- **`innerText` keeps the trailing whitespace of a `<pre>` descendant** — the trailing whitespace of the last line is no longer trimmed when the line ends inside a `<pre>` (or `<textarea>`) element nested anywhere in the subtree (e.g. `<div><pre>  keep  </pre></div>` now yields `"  keep  "`). The same applies to a block separator that follows the `<pre>` element.
 
 ### Documentation
 
 - New **Page extraction (`@thednp/domparser/load`)** section in the README (fetch/parse example, the `Page` accessor list, SPA detection notes), `llms.txt` lists the new source file and the subpath, and the architecture map in `AGENTS.md` includes the module. The demo page showcases the load module end to end.
+- The README, `AGENTS.md` and `llms.txt` now describe `textContent` as a raw concatenation (native parity) and the `innerText` preformatted handling, and the features list no longer advertises `textContent` as block aware serialization.
 
 ## [0.3.3] - 2026-12-30
 

@@ -75,7 +75,7 @@ pnpm bench
 - **Isomorphic by Design** (Works in Node.js, Deno, Bun, browsers; No DOM dependencies)
 - **High Performance** (Sub-millisecond parsing for typical HTML templates; very fast `match` based queries)
 - **Lenient Mode** (repairs imbalanced markup instead of throwing, with repair diagnostics)
-- **Block Aware Serialization** (no fabricated whitespace, `innerHTML`, `outerHTML`, `textContent` and `innerText`)
+- **Block Aware Serialization** (no fabricated whitespace, `innerHTML` and `outerHTML`)
 - **HTML Accurate Tokenizer** (raw text elements and quoted attribute values are handled the way a browser handles them)
 - **TypeScript Support** (First-class TypeScript support with full types).
 - **Tested with Vitest** (full 100% code coverage).
@@ -85,7 +85,7 @@ pnpm bench
 - **Parser** - the core parser which creates a basic DOM tree very fast and very memory efficient;
 - **DomParser** - everything the basic **Parser** comes with, but also allows you to generate a DOM tree that can be manipulated and queried; it can even validate open and closing tags;
 - **DOM** - a separate module that allows you to create a `Document` like object with similar API;
-- **load** - the isomorphic fetch and extraction layer, `@thednp/domparser/load`, see [Page Extraction](#page-extraction-thednpdomparserload).
+- **load** - the isomorphic fetch and extraction layer, `@thednp/domparser/load`, see [Page Extraction](#page-extraction).
 
 ## Which apps can use it
 
@@ -589,7 +589,7 @@ DomParser.parserFromString({});
 // > DomParserError: 1st parameter is not a string
 ```
 
-### Page Extraction (`@thednp/domparser/load`)
+### Page Extraction
 
 `@thednp/domparser/load` is an isomorphic, dependency-free fetch and extraction layer built on the DomParser. It is the fastest way to get _readable_ content out of a web page — title, description, links, outline, article text and SPA hydration payloads — without shipping a headless browser. It is exported both from the main entry and from the `@thednp/domparser/load` subpath. ~1.3kB gzipped over DomParser.
 
@@ -1349,10 +1349,10 @@ The API provides properties for accessing the content of elements:
 - **`outerHTML`**
   **Getter:** returns the complete HTML markup of the element, including the element itself and its contents.
 - **`textContent`**
-  **Getter:** returns the concatenated text content of the element and all its descendants. This is the text that would be visible if the HTML were rendered, with all tags stripped out. A line break is only added at the block level boundaries and at `<br>` elements, the comment nodes are not part of the text content.
+  **Getter:** returns the raw text content of the element and all its descendants, the same way the native DOM API does it: the text of the descendant nodes is concatenated, with no separators or line breaks, the script and style elements contribute their text and the comment nodes are not part of the text content.
   **Setter:** replaces the `nodeValue` of a `TextNode` and for a `DOMNode` it will remove all its childnodes and replaced them with a `TextNode` having the specified `string` value.
 - **`innerText`**
-  **Getter:** returns the rendered text of the element, the way a browser renders it: the whitespace runs collapse into a single space, the block level elements break the text flow, the `<br>` elements break the line, the `<script>`, `<style>` and comment nodes are not rendered and the whitespace of the `<pre>` elements and their descendants is kept.
+  **Getter:** returns the rendered text of the element, the way a browser renders it: the whitespace runs collapse into a single space, the block level elements break the text flow, the `<br>` elements break the line, the `<script>`, `<style>` and comment nodes are not rendered and the whitespace of the `<pre>` elements and their descendants is kept, including the trailing whitespace of their last line.
 - **`preformatted`**
   **Getter:** returns `true` for the nodes of a `<pre>` or `<textarea>` element and for their descendants, it tells the consumers that the whitespace of a node is meaningful.
 

@@ -583,48 +583,26 @@ const deregisterSubtree = (child, ownerDocument) => {
 		ownerDocument.deregister(subtree[i]);
 	}
 };
+/**
+* Generates the raw text content of a node, the same way the native DOM API
+* does it: the text of the descendant nodes is concatenated, with no
+* separators, the script and style elements contribute their text and the
+* comment nodes are not part of the text content. The walk is iterative,
+* the depth of the tree cannot overflow the stack.
+* @param node The node to stringify
+* @returns textContent string
+*/
 const textContent = (node) => {
+	if (!isTag(node)) return node.nodeValue;
 	const parts = [];
-	const stack = [{
-		kind: "node",
-		node
-	}];
+	const stack = [node];
 	while (stack.length) {
-		const task = stack.pop();
-		if (task.kind === "raw") {
-			parts.push(task.value);
-			continue;
-		}
-		const current = task.node;
+		const current = stack.pop();
 		if (!isTag(current)) {
-			parts.push(current.nodeValue);
+			if (current.nodeName !== "#comment") parts.push(current.nodeValue);
 			continue;
 		}
-		if (current.nodeName === "BR") {
-			parts.push("\n");
-			continue;
-		}
-		const { childNodes } = current;
-		if (!childNodes.length) continue;
-		const sequence = [];
-		let previousBlock = false;
-		let first = true;
-		for (let i = 0; i < childNodes.length; i++) {
-			const child = childNodes[i];
-			if (child.nodeName === "#comment") continue;
-			const block = isBlockTag(child);
-			if (!first && (previousBlock || block)) sequence.push({
-				kind: "raw",
-				value: "\n"
-			});
-			sequence.push({
-				kind: "node",
-				node: child
-			});
-			previousBlock = block;
-			first = false;
-		}
-		for (let i = sequence.length - 1; i >= 0; i--) stack.push(sequence[i]);
+		for (let i = current.childNodes.length - 1; i >= 0; i--) stack.push(current.childNodes[i]);
 	}
 	return parts.join("");
 };
@@ -641,8 +619,8 @@ const collapseWhitespace = (text) => text.replace(/\s+/g, " ");
 */
 const trimLineEnd = (text) => text.replace(/[^\S\n]+$/, "");
 const innerText = (node, preserve) => {
-	const rootKeep = preserve || node.nodeName === "PRE" || node.nodeName === "TEXTAREA";
 	let output = "";
+	let keepTail = false;
 	const stack = [{
 		kind: "node",
 		node,
@@ -651,23 +629,27 @@ const innerText = (node, preserve) => {
 	while (stack.length) {
 		const task = stack.pop();
 		if (task.kind === "sep") {
-			output = trimLineEnd(output);
+			if (!keepTail) output = trimLineEnd(output);
 			if (output && !output.endsWith("\n")) output += "\n";
+			keepTail = false;
 			continue;
 		}
 		if (task.kind === "trim") {
-			output = trimLineEnd(output);
+			if (!keepTail) output = trimLineEnd(output);
 			continue;
 		}
 		if (task.kind === "text") {
 			const text = task.keep ? task.value : collapseWhitespace(task.value);
-			output += !task.keep && (!output || output.endsWith("\n")) ? text.replace(/^\s+/, "") : text;
+			const stripped = !task.keep && (!output || output.endsWith("\n")) ? text.replace(/^\s+/, "") : text;
+			output += stripped;
+			if (stripped) keepTail = task.keep && /[^\S\n]$/.test(stripped);
 			continue;
 		}
 		const { childNodes, nodeName } = task.node;
 		if (nodeName === "SCRIPT" || nodeName === "STYLE") continue;
 		if (nodeName === "BR") {
 			output += "\n";
+			keepTail = false;
 			continue;
 		}
 		if (!childNodes.length) continue;
@@ -697,7 +679,7 @@ const innerText = (node, preserve) => {
 		if (!keep) sequence.push({ kind: "trim" });
 		for (let i = sequence.length - 1; i >= 0; i--) stack.push(sequence[i]);
 	}
-	return rootKeep ? output : trimLineEnd(output);
+	return keepTail ? output : trimLineEnd(output);
 };
 /**
 * Escapes the quote of an attribute value, so a value can never break out of
