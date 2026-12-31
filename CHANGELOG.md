@@ -24,6 +24,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 - **`<hr>` in `toText`** renders as a `---` separator.
 - **BREAKING `textContent` now matches the native DOM API** — the property concatenates the raw text of the descendant nodes with no separators or line breaks, the script and style elements contribute their text and the comment nodes are not part of the text content. The block level boundaries and the `<br>` elements no longer insert line breaks; the previous line-oriented output is what `innerText` is for. Code that relied on the line breaks of the old `textContent` (e.g. `<p>a</p>tail<span>b</span>` producing `"a\ntailb"`) must switch to `innerText` or `toText()`.
 
+### Security
+
+- **SSRF — redirects are re-validated** — `fetchPage` followed redirects transparently (`redirect: "follow"`), so a `validateUrl` policy that approved the entry URL (e.g. a host allowlist) could be bypassed by a `302` to an internal address. Redirects are now followed manually for up to 10 hops, and `validateUrl` runs before **every** request — the initial URL and each redirect target. Redirect targets that are not absolute http(s) URLs or that are unparsable throw `url-rejected` / `invalid-url`. Sensitive headers (`authorization`, `proxy-authorization`, `cookie`) are not forwarded across origins. Callers whose policy approved entry URLs and silently relied on unvalidated redirects must review their allowlist — the stricter behavior is the intended fix.
+- The content-type check now accepts only `text/html` and `application/xhtml+xml`; other types (previously any `text/*`) throw `content-type`.
+
 ### Fixed
 
 - **Small static pages are no longer reported as SPA shells** — the `spa.shell` heuristic threshold dropped from 250 to 50 visible characters, the static example page shipped with the docs demo (105 visible characters) no longer reports `shell: true`, while rendered shells with almost no text (e.g. bsky.app ≈ 19 characters) still do.
@@ -34,7 +39,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/), and this
 
 - New **Page extraction (`@thednp/domparser/load`)** section in the README (fetch/parse example, the `Page` accessor list, SPA detection notes), `llms.txt` lists the new source file and the subpath, and the architecture map in `AGENTS.md` includes the module. The demo page showcases the load module end to end.
 - The README, `AGENTS.md` and `llms.txt` now describe `textContent` as a raw concatenation (native parity) and the `innerText` preformatted handling, and the features list no longer advertises `textContent` as block aware serialization.
-- `SECURITY.md` and the README's **Security & Sanitization** section document the `@thednp/domparser/load` subpath: `fetchPage` makes the network request for you behind a guarded transport (30s timeout, 5MB streamed cap, content-type check), never executes markup, and its `validateUrl` policy hook is a pre-request check only — redirects are followed transparently, so SSRF exposure from untrusted URLs needs egress rules at the network layer, not just the hook (noted honestly, with the supported limits).
+- `SECURITY.md` and the README's **Security & Sanitization** section document the `@thednp/domparser/load` subpath: `fetchPage` makes the network request for you behind a guarded transport (30s timeout, 5MB streamed cap, `text/html`-only content-type check, per-hop redirect revalidation), never executes markup, and shows what the transport cannot defend against on its own (hostnames that resolve to internal ranges, DNS rebinding) — egress rules at the network layer are the real SSRF boundary, with `validateUrl` as the first-line check.
 
 ## [0.3.3] - 2026-12-30
 

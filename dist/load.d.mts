@@ -111,8 +111,8 @@ export type Page = {
 };
 /**
  * The error thrown by `fetchPage`, the `code` is one of `invalid-url`,
- * `url-rejected`, `network`, `timeout`, `http-status`, `content-type`
- * or `max-bytes`.
+ * `url-rejected`, `too-many-redirects`, `network`, `timeout`, `http-status`,
+ * `content-type` or `max-bytes`.
  * @param code the error code
  * @param message the error message
  * @param props additional context properties
@@ -132,9 +132,11 @@ export declare const parsePage: (html: string, options?: ParsePageOptions) => Pa
 /**
  * Fetches a URL and parses the response into a lazy `Page` view, the
  * transport enforces a timeout, a response size cap, an HTML content
- * type guard and an optional URL policy hook. The character set comes
- * from the content type header, the `meta` charset of the document or
- * UTF-8, in that order.
+ * type guard and an optional URL policy hook. Redirects are followed
+ * for up to 10 hops, each hop is validated against `validateUrl`
+ * before it is fetched and sensitive headers are not forwarded
+ * across origins. The character set comes from the content type
+ * header, the `meta` charset of the document or UTF-8, in that order.
  * @param url the URL to fetch
  * @param options the fetch options
  * @returns a promise of the parsed `Page`

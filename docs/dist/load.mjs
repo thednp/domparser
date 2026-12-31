@@ -2,8 +2,8 @@ import { DomParser } from "@thednp/domparser/dom-parser";
 // src/parts/load.ts
 /**
 * The error thrown by `fetchPage`, the `code` is one of `invalid-url`,
-* `url-rejected`, `network`, `timeout`, `http-status`, `content-type`
-* or `max-bytes`.
+* `url-rejected`, `too-many-redirects`, `network`, `timeout`, `http-status`,
+* `content-type` or `max-bytes`.
 * @param code the error code
 * @param message the error message
 * @param props additional context properties
@@ -470,14 +470,39 @@ const readBody = async (response, maxBytes) => {
 };
 const isHtmlType = (contentType) => {
 	const type = collapse(contentType).split(";")[0].trim().toLowerCase();
-	return type === "text/html" || type === "application/xhtml+xml" || type.startsWith("text/");
+	return type === "text/html" || type === "application/xhtml+xml";
+};
+const REDIRECT_CODES = /* @__PURE__ */ new Set([
+	301,
+	302,
+	303,
+	307,
+	308
+]);
+const MAX_REDIRECTS = 10;
+const CROSS_ORIGIN_STRIP = /* @__PURE__ */ new Set([
+	"authorization",
+	"proxy-authorization",
+	"cookie"
+]);
+const cancelBody = (response) => {
+	response.body?.cancel()?.catch(() => void 0);
+};
+const stripCrossOriginHeaders = (headers, from, to) => {
+	if (!headers) return void 0;
+	if (new URL(from).origin === new URL(to).origin) return headers;
+	const kept = {};
+	for (const key of Object.keys(headers)) if (!CROSS_ORIGIN_STRIP.has(key.toLowerCase())) kept[key] = headers[key];
+	return kept;
 };
 /**
 * Fetches a URL and parses the response into a lazy `Page` view, the
 * transport enforces a timeout, a response size cap, an HTML content
-* type guard and an optional URL policy hook. The character set comes
-* from the content type header, the `meta` charset of the document or
-* UTF-8, in that order.
+* type guard and an optional URL policy hook. Redirects are followed
+* for up to 10 hops, each hop is validated against `validateUrl`
+* before it is fetched and sensitive headers are not forwarded
+* across origins. The character set comes from the content type
+* header, the `meta` charset of the document or UTF-8, in that order.
 * @param url the URL to fetch
 * @param options the fetch options
 * @returns a promise of the parsed `Page`
@@ -493,37 +518,60 @@ const fetchPage = async (url, options = {}) => {
 	if (validateUrl && validateUrl(target.href) === false) throw LoadError("url-rejected", `The URL "${target.href}" was rejected by policy.`);
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeout);
-	let response;
 	try {
-		response = await fetch(target.href, {
-			redirect: "follow",
-			signal: controller.signal,
-			headers
-		});
-	} catch (error) {
-		if (controller.signal.aborted) throw LoadError("timeout", `The request of "${target.href}" timed out.`, { url: target.href });
-		throw LoadError("network", `The request of "${target.href}" failed.`, {
-			url: target.href,
-			cause: error
-		});
+		let current = target;
+		let hopHeaders = headers;
+		let redirects = 0;
+		for (;;) {
+			let response;
+			try {
+				response = await fetch(current.href, {
+					redirect: "manual",
+					signal: controller.signal,
+					headers: hopHeaders
+				});
+			} catch (error) {
+				if (controller.signal.aborted) throw LoadError("timeout", `The request of "${target.href}" timed out.`, { url: target.href });
+				throw LoadError("network", `The request of "${current.href}" failed.`, {
+					url: current.href,
+					cause: error
+				});
+			}
+			const location = response.headers.get("location");
+			if (location && REDIRECT_CODES.has(response.status)) {
+				if (++redirects > MAX_REDIRECTS) throw LoadError("too-many-redirects", `The request of "${target.href}" exceeded the limit of ${MAX_REDIRECTS} redirects.`, { url: target.href });
+				cancelBody(response);
+				let next;
+				try {
+					next = new URL(resolveHref(location, current.href));
+				} catch {
+					throw LoadError("invalid-url", `The redirect target "${location}" of "${current.href}" is not a valid URL.`, { url: current.href });
+				}
+				if (next.protocol !== "http:" && next.protocol !== "https:") throw LoadError("url-rejected", `The redirect target "${next.href}" of "${current.href}" is not an http(s) URL.`, { url: current.href });
+				if (validateUrl && validateUrl(next.href) === false) throw LoadError("url-rejected", `The redirect target "${next.href}" of "${current.href}" was rejected by policy.`, { url: current.href });
+				hopHeaders = stripCrossOriginHeaders(hopHeaders, current.href, next.href);
+				current = next;
+				continue;
+			}
+			if (!response.ok && !allowHttpErrors) throw LoadError("http-status", `The response status is ${response.status}.`, {
+				status: response.status,
+				url: current.href
+			});
+			const contentType = response.headers.get("content-type");
+			if (contentType && !isHtmlType(contentType)) throw LoadError("content-type", `The response is not HTML: ${contentType}`, { contentType });
+			const charsetMatch = contentType ? /charset=([^;]+)/i.exec(contentType) : null;
+			const charset = charsetMatch ? charsetMatch[1] : null;
+			const bytes = await readBody(response, maxBytes);
+			const html = decodeBytes(bytes, charset ? charset.trim().replace(/^["']|["']$/g, "") : null);
+			return parsePage(html, {
+				url: current.href,
+				status: response.status,
+				redirected: current.href !== target.href
+			});
+		}
 	} finally {
 		clearTimeout(timer);
 	}
-	if (!response.ok && !allowHttpErrors) throw LoadError("http-status", `The response status is ${response.status}.`, {
-		status: response.status,
-		url: response.url || target.href
-	});
-	const contentType = response.headers.get("content-type");
-	if (contentType && !isHtmlType(contentType)) throw LoadError("content-type", `The response is not HTML: ${contentType}`, { contentType });
-	const charsetMatch = contentType ? /charset=([^;]+)/i.exec(contentType) : null;
-	const charset = charsetMatch ? charsetMatch[1] : null;
-	const bytes = await readBody(response, maxBytes);
-	const html = decodeBytes(bytes, charset ? charset.trim().replace(/^["']|["']$/g, "") : null);
-	return parsePage(html, {
-		url: response.url || target.href,
-		status: response.status,
-		redirected: response.url ? response.redirected || response.url !== target.href : false
-	});
 };
 export { LoadError, fetchPage, parsePage };
 

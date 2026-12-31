@@ -8,6 +8,13 @@ const htmlResponse = (html: string, init: ResponseInit = {}): Response =>
     ...init,
   });
 
+const redirectResponse = (location: string, init: ResponseInit = {}): Response =>
+  new Response(new TextEncoder().encode("redirect body"), {
+    status: 302,
+    headers: { location },
+    ...init,
+  });
+
 const mockFetch = (impl: (...args: any[]) => Promise<Response>): ReturnType<typeof vi.fn> => {
   const fn = vi.fn(impl);
   vi.stubGlobal("fetch", fn);
@@ -391,7 +398,7 @@ describe(`fetchPage`, () => {
     expect(page.text).toContain("hello fetch");
     expect(fn).toHaveBeenCalledWith(
       "https://example.com/",
-      expect.objectContaining({ redirect: "follow" }),
+      expect.objectContaining({ redirect: "manual" }),
     );
   });
 
@@ -534,37 +541,140 @@ describe(`fetchPage`, () => {
     await expect(fetchPage("https://example.com/")).resolves.toBeTruthy();
   });
 
-  test(`uses the final response url`, async () => {
-    mockFetch(
-      async () =>
-        ({
-          ok: true,
-          status: 200,
-          url: "https://final.com/landing",
-          redirected: true,
-          headers: new Headers({ "content-type": "text/html" }),
-          body: new TextEncoder().encode(`<p>landed</p>`),
-          text: async () => `<p>landed</p>`,
-        }) as unknown as Response,
-    );
+  test(`follows redirects and reports the final url`, async () => {
+    const fn = mockFetch(async (url: string) => {
+      if (url === "https://example.com/old") {
+        return redirectResponse("https://final.com/landing");
+      }
+      return htmlResponse(`<p>landed</p>`);
+    });
     const page = await fetchPage("https://example.com/old");
     expect(page.url).toEqual("https://final.com/landing");
     expect(page.redirected).toBe(true);
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(fn).toHaveBeenNthCalledWith(
+      2,
+      "https://final.com/landing",
+      expect.objectContaining({ redirect: "manual" }),
+    );
+  });
+
+  test(`resolves relative redirects against the current url`, async () => {
+    mockFetch(async (url: string) => {
+      if (url === "https://example.com/start") {
+        return redirectResponse("/next", { status: 301 });
+      }
+      return htmlResponse(`<p>next</p>`);
+    });
+    const page = await fetchPage("https://example.com/start");
+    expect(page.url).toEqual("https://example.com/next");
+    expect(page.redirected).toBe(true);
+  });
+
+  test(`validates every redirect hop against the URL policy`, async () => {
+    const fn = mockFetch(async (url: string) => {
+      if (url === "https://example.com/old") {
+        return redirectResponse("https://evil.example.net/next");
+      }
+      return htmlResponse(`<p>should not happen</p>`);
+    });
+    const error = await errorOf(
+      fetchPage("https://example.com/old", {
+        validateUrl: (href: string) => !href.includes("evil.example.net"),
+      }),
+    );
+    expect(error).toMatchObject({ code: "url-rejected" });
+    expect(fn).toHaveBeenCalledTimes(1);
+  });
+
+  test(`rejects redirects to non http(s) urls`, async () => {
+    mockFetch(async () => redirectResponse("file:///etc/passwd"));
+    const error = await errorOf(fetchPage("https://example.com/old"));
+    expect(error).toMatchObject({ code: "url-rejected" });
+  });
+
+  test(`throws for invalid redirect targets`, async () => {
+    mockFetch(async () => redirectResponse("https://"));
+    const error = await errorOf(fetchPage("https://example.com/old"));
+    expect(error).toMatchObject({ code: "invalid-url" });
+  });
+
+  test(`stops after the redirect limit`, async () => {
+    mockFetch(async () => redirectResponse("https://example.com/loop"));
+    const error = await errorOf(fetchPage("https://example.com/loop"));
+    expect(error).toMatchObject({ code: "too-many-redirects" });
+  });
+
+  test(`keeps sensitive headers on same origin redirects`, async () => {
+    const fn = mockFetch(async (url: string) => {
+      if (url === "https://example.com/old") {
+        return redirectResponse("/next");
+      }
+      return htmlResponse(`<p>next</p>`);
+    });
+    await fetchPage("https://example.com/old", {
+      headers: { Authorization: "Bearer token" },
+    });
+    expect(fn).toHaveBeenNthCalledWith(
+      2,
+      "https://example.com/next",
+      expect.objectContaining({ headers: { Authorization: "Bearer token" } }),
+    );
+  });
+
+  test(`ignores body cancellation failures on redirects`, async () => {
+    mockFetch(async (url: string) => {
+      if (url === "https://example.com/old") {
+        return {
+          ok: true,
+          status: 302,
+          url: "https://example.com/old",
+          redirected: false,
+          headers: new Headers({ location: "/next" }),
+          body: { cancel: () => Promise.reject(new Error("cancel failed")) },
+          text: async () => "redirect body",
+        } as unknown as Response;
+      }
+      return htmlResponse(`<p>next</p>`);
+    });
+    const page = await fetchPage("https://example.com/old");
+    expect(page.url).toEqual("https://example.com/next");
+  });
+
+  test(`does not forward sensitive headers across origins`, async () => {
+    const fn = mockFetch(async (url: string) => {
+      if (url === "https://example.com/old") {
+        return redirectResponse("https://other.example.com/landing");
+      }
+      return htmlResponse(`<p>landed</p>`);
+    });
+    await fetchPage("https://example.com/old", {
+      headers: { Authorization: "Bearer token", "X-Custom": "keep" },
+    });
+    expect(fn).toHaveBeenNthCalledWith(
+      1,
+      "https://example.com/old",
+      expect.objectContaining({
+        headers: { Authorization: "Bearer token", "X-Custom": "keep" },
+      }),
+    );
+    expect(fn).toHaveBeenNthCalledWith(
+      2,
+      "https://other.example.com/landing",
+      expect.objectContaining({ headers: { "X-Custom": "keep" } }),
+    );
+  });
+
+  test(`casts a text page to an error when the type is not html`, async () => {
     mockFetch(
       async () =>
-        ({
-          ok: true,
+        new Response(new TextEncoder().encode("just text"), {
           status: 200,
-          url: "https://final.com/moved",
-          redirected: false,
-          headers: new Headers({ "content-type": "text/html" }),
-          body: new TextEncoder().encode(`<p>same</p>`),
-          text: async () => `<p>same</p>`,
-        }) as unknown as Response,
+          headers: { "content-type": "text/plain" },
+        }),
     );
-    const moved = await fetchPage("https://example.com/other");
-    expect(moved.url).toEqual("https://final.com/moved");
-    expect(moved.redirected).toBe(true);
+    const error = await errorOf(fetchPage("https://example.com/file.txt"));
+    expect(error).toMatchObject({ code: "content-type", contentType: "text/plain" });
   });
 
   test(`maps aborted requests to a timeout error`, async () => {
